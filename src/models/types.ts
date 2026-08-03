@@ -1,0 +1,85 @@
+export type SystemType = "D365_FINANCE" | "D365_CE" | "UNKNOWN";
+
+export type SessionStatus =
+  | "draft"
+  | "recording"
+  | "paused"
+  | "completed"
+  | "exported";
+
+export type ActionType = "click" | "change" | "keyboard" | "navigation" | "unknown";
+
+export interface RedactionRegion {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Screenshot {
+  id: string;
+  dataUrl: string;
+  createdAt: string;
+}
+
+export interface Step {
+  id: string;
+  stepNumber: number;
+  title: string;
+  instruction: string;
+  detectedActionType: ActionType;
+  detectedElementLabel: string;
+  detectedElementRole: string;
+  pageTitle: string;
+  sanitisedUrl: string;
+  systemType: SystemType;
+  timestamp: string;
+  screenshotId: string;
+  screenshotDataUrl?: string;
+  screenshotBlobRef?: string;
+  redactionRegions: RedactionRegion[];
+  notes: string;
+  warnings: string[];
+  userEdited: boolean;
+}
+
+export interface ExportRecord {
+  id: string;
+  format: "markdown" | "html" | "docx" | "pdf";
+  exportedAt: string;
+  fileName: string;
+}
+
+export interface RecordingSession {
+  id: string;
+  title: string;
+  processName: string;
+  systemType: SystemType;
+  environmentName: string;
+  createdAt: string;
+  updatedAt: string;
+  status: SessionStatus;
+  steps: Step[];
+  exportHistory: ExportRecord[];
+}
+
+export interface CaptureContext {
+  pageTitle: string;
+  pageUrl: string;
+  formName?: string;
+  detectedActionType?: ActionType;
+  detectedElementLabel?: string;
+  detectedElementRole?: string;
+  warnings?: string[];
+  systemType?: SystemType;
+}
+
+export interface ExtensionSettings {
+  assistedCapture: boolean;
+  showRecordingBadge: boolean;
+  autoSuggestInstruction: boolean;
+  includeElementInExport: boolean;
+  includeRoleInExport: boolean;
+  includeUrlInExport: boolean;
+}
