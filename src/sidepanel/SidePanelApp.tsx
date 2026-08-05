@@ -16,7 +16,7 @@ export const SidePanelApp = (): JSX.Element => {
   return (
     <div className="container">
       <h2>D365 Manual Builder</h2>
-      <p className="muted">Use popup controls to capture steps. Review and redact here.</p>
+      <p className="muted">Use popup controls to record steps. Review and redact here.</p>
       {session ? (
         <div className="card">
           <h3>{session.title}</h3>
@@ -28,6 +28,7 @@ export const SidePanelApp = (): JSX.Element => {
       ) : (
         <div className="card">No active session.</div>
       )}
+      <p className="muted">d365finance.uk</p>
     </div>
   );
 };

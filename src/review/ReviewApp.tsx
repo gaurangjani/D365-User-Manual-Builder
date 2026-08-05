@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RecordingSession, Step } from "../models/types";
-import { applyRedactionsToDataUrl } from "../services/redactionService";
+import { applyScreenshotEditsToDataUrl } from "../services/redactionService";
 import { runtimeSendMessage } from "../utils/browserUtils";
 import { RedactionCanvas } from "./components/RedactionCanvas";
 
@@ -25,17 +25,45 @@ export const ReviewApp = (): JSX.Element => {
     if (!session) {
       return;
     }
+    const payload: {
+      sessionId: string;
+      stepId: string;
+      title?: string;
+      instruction?: string;
+      notes?: string;
+      screenshotDataUrl?: string;
+      originalScreenshotDataUrl?: string;
+      redactionRegions?: Step["redactionRegions"];
+      annotations?: Step["annotations"];
+    } = {
+      sessionId: session.id,
+      stepId
+    };
+    if (patch.title !== undefined) {
+      payload.title = patch.title;
+    }
+    if (patch.instruction !== undefined) {
+      payload.instruction = patch.instruction;
+    }
+    if (patch.notes !== undefined) {
+      payload.notes = patch.notes;
+    }
+    if (patch.redactionRegions !== undefined) {
+      payload.redactionRegions = patch.redactionRegions;
+    }
+    if (patch.annotations !== undefined) {
+      payload.annotations = patch.annotations;
+    }
+    if (patch.screenshotDataUrl !== undefined) {
+      payload.screenshotDataUrl = patch.screenshotDataUrl;
+    }
+    if (patch.originalScreenshotDataUrl !== undefined) {
+      payload.originalScreenshotDataUrl = patch.originalScreenshotDataUrl;
+    }
+
     const response = await runtimeSendMessage<SessionResponse>({
       type: "UPDATE_STEP",
-      payload: {
-        sessionId: session.id,
-        stepId,
-        title: patch.title,
-        instruction: patch.instruction,
-        notes: patch.notes,
-        redactionRegions: patch.redactionRegions,
-        screenshotDataUrl: patch.screenshotDataUrl
-      }
+      payload
     });
     if (!response.ok) {
       setError(response.error ?? "Failed to update step.");
@@ -44,12 +72,22 @@ export const ReviewApp = (): JSX.Element => {
     setSession(response.session ?? null);
   };
 
-  const saveRedactions = async (step: Step, regions: Step["redactionRegions"]): Promise<void> => {
+  const saveScreenshotEdits = async (
+    step: Step,
+    regions: Step["redactionRegions"],
+    annotations: Step["annotations"]
+  ): Promise<void> => {
     if (!step.screenshotDataUrl) {
       return;
     }
-    const redactedDataUrl = await applyRedactionsToDataUrl(step.screenshotDataUrl, regions);
-    await updateStep(step.id, { redactionRegions: regions, screenshotDataUrl: redactedDataUrl });
+    const sourceDataUrl = step.originalScreenshotDataUrl ?? step.screenshotDataUrl;
+    const editedDataUrl = await applyScreenshotEditsToDataUrl(sourceDataUrl, regions, annotations);
+    await updateStep(step.id, {
+      redactionRegions: regions,
+      annotations,
+      screenshotDataUrl: editedDataUrl,
+      originalScreenshotDataUrl: sourceDataUrl
+    });
   };
 
   const deleteStep = async (stepId: string): Promise<void> => {
@@ -160,10 +198,13 @@ export const ReviewApp = (): JSX.Element => {
             <div style={{ flex: 1, minWidth: 320 }}>
               {step.screenshotDataUrl ? (
                 <RedactionCanvas
-                  dataUrl={step.screenshotDataUrl}
+                  dataUrl={step.originalScreenshotDataUrl ?? step.screenshotDataUrl}
                   regions={step.redactionRegions}
-                  onChange={(regions) => {
-                    saveRedactions(step, regions).catch((err: Error) => setError(err.message));
+                  annotations={step.annotations ?? []}
+                  onChange={(regions, annotations) => {
+                    saveScreenshotEdits(step, regions, annotations).catch((err: Error) =>
+                      setError(err.message)
+                    );
                   }}
                 />
               ) : (
@@ -173,6 +214,7 @@ export const ReviewApp = (): JSX.Element => {
           </div>
         </div>
       ))}
+      <p className="muted">d365finance.uk</p>
     </div>
   );
 };

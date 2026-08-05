@@ -1,5 +1,4 @@
 import { v4 as uuid } from "uuid";
-import { detectSystemTypeFromUrl } from "../services/d365DetectionService";
 import { exportSessionToDocxBlob } from "../services/exportDocxService";
 import { exportSessionToHtml } from "../services/exportHtmlService";
 import { exportSessionToMarkdown } from "../services/exportMarkdownService";
@@ -31,10 +30,6 @@ type Message =
   | { type: "STOP_RECORDING"; payload: { sessionId: string } }
   | { type: "DELETE_SESSION"; payload: { sessionId: string } }
   | {
-      type: "CAPTURE_STEP";
-      payload: { sessionId: string; title?: string; instruction?: string };
-    }
-  | {
       type: "UPDATE_STEP";
       payload: {
         sessionId: string;
@@ -43,7 +38,9 @@ type Message =
         instruction?: string;
         notes?: string;
         screenshotDataUrl?: string;
+        originalScreenshotDataUrl?: string;
         redactionRegions?: Step["redactionRegions"];
+        annotations?: Step["annotations"];
       };
     }
   | {
@@ -86,30 +83,6 @@ const syncRecordingStateToActiveTab = async (): Promise<void> => {
   const activeSession = sessions.find((item) => item.id === activeSessionId);
   const isRecording = activeSession?.status === "recording";
   await notifyContentScriptRecordingState(isRecording);
-};
-
-const getContextFromActiveTab = async (): Promise<CaptureContext> => {
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  const activeTab = tabs[0];
-  if (!activeTab?.id) {
-    throw new Error("No active D365 tab found.");
-  }
-
-  try {
-    return (await chrome.tabs.sendMessage(activeTab.id, {
-      type: "GET_PAGE_CONTEXT"
-    })) as CaptureContext;
-  } catch {
-    return {
-      pageTitle: activeTab.title ?? "",
-      pageUrl: activeTab.url ?? "",
-      detectedActionType: "unknown",
-      detectedElementLabel: "",
-      detectedElementRole: "",
-      warnings: [],
-      systemType: detectSystemTypeFromUrl(activeTab.url ?? "")
-    };
-  }
 };
 
 const getSessionById = (sessions: RecordingSession[], sessionId: string): RecordingSession => {
@@ -228,7 +201,9 @@ const buildStep = (
     timestamp: nowIso(),
     screenshotId: uuid(),
     screenshotDataUrl,
+    originalScreenshotDataUrl: screenshotDataUrl,
     redactionRegions: [],
+    annotations: [],
     notes: "",
     warnings: context.warnings ?? [],
     userEdited: false
@@ -384,31 +359,6 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       return;
     }
 
-    if (message.type === "CAPTURE_STEP") {
-      const sessions = await storageService.getSessions();
-      const session = getSessionById(sessions, message.payload.sessionId);
-      if (session.status !== "recording") {
-        throw new Error("Session is not in recording state.");
-      }
-
-      const context = await getContextFromActiveTab();
-      const settings = await storageService.getSettings();
-      const screenshotDataUrl = await screenshotService.captureActiveTab();
-      const step = buildStep(
-        session,
-        context,
-        screenshotDataUrl,
-        settings,
-        message.payload.title,
-        message.payload.instruction
-      );
-
-      const updated = recordingService.addStep(session, step);
-      await persistSessionUpdate(sessions, updated);
-      sendResponse({ ok: true, step, session: updated });
-      return;
-    }
-
     if (message.type === "INTERACTION_EVENT") {
       void enqueueAutoCapture(message.payload);
       sendResponse({ ok: true });
@@ -423,7 +373,9 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
         instruction: message.payload.instruction,
         notes: message.payload.notes,
         screenshotDataUrl: message.payload.screenshotDataUrl,
-        redactionRegions: message.payload.redactionRegions
+        originalScreenshotDataUrl: message.payload.originalScreenshotDataUrl,
+        redactionRegions: message.payload.redactionRegions,
+        annotations: message.payload.annotations
       });
       await persistSessionUpdate(sessions, updated);
       sendResponse({ ok: true, session: updated });

@@ -56,21 +56,6 @@ export const PopupApp = (): JSX.Element => {
     setSession(response.session);
   };
 
-  const captureStep = async (): Promise<void> => {
-    if (!session) {
-      return;
-    }
-    const response = await runtimeSendMessage<SessionResponse>({
-      type: "CAPTURE_STEP",
-      payload: { sessionId: session.id }
-    });
-    if (!response.ok) {
-      handleError(response.error ?? "Capture failed.");
-      return;
-    }
-    await refresh();
-  };
-
   const exportFormat = async (
     type: "EXPORT_MARKDOWN" | "EXPORT_HTML" | "EXPORT_DOCX" | "EXPORT_PDF"
   ): Promise<void> => {
@@ -108,7 +93,7 @@ export const PopupApp = (): JSX.Element => {
   return (
     <div className="container" style={{ width: 420 }}>
       <h2>D365 Manual Builder</h2>
-      <p className="muted">User-controlled capture only. Data is stored locally by default.</p>
+      <p className="muted">Auto-capture runs while recording. Data is stored locally by default.</p>
       {error ? <div className="card danger">{error}</div> : null}
       {!session ? (
         <SessionForm onCreate={createSession} />
@@ -119,7 +104,6 @@ export const PopupApp = (): JSX.Element => {
           onPause={() => updateSession("PAUSE_RECORDING")}
           onResume={() => updateSession("RESUME_RECORDING")}
           onStop={() => updateSession("STOP_RECORDING")}
-          onCaptureStep={captureStep}
           onOpenReview={openReview}
           onExportMarkdown={() => exportFormat("EXPORT_MARKDOWN")}
           onExportHtml={() => exportFormat("EXPORT_HTML")}
@@ -128,6 +112,9 @@ export const PopupApp = (): JSX.Element => {
           onDelete={deleteSession}
         />
       )}
+      <p className="muted" style={{ marginTop: 8 }}>
+        d365finance.uk
+      </p>
     </div>
   );
 };

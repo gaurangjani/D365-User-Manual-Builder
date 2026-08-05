@@ -17,6 +17,19 @@ export interface RedactionRegion {
   height: number;
 }
 
+export type AnnotationType = "rectangle" | "ellipse" | "arrow";
+
+export interface ScreenshotAnnotation {
+  id: string;
+  type: AnnotationType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  strokeWidth: number;
+}
+
 export interface Screenshot {
   id: string;
   dataUrl: string;
@@ -37,8 +50,10 @@ export interface Step {
   timestamp: string;
   screenshotId: string;
   screenshotDataUrl?: string;
+  originalScreenshotDataUrl?: string;
   screenshotBlobRef?: string;
   redactionRegions: RedactionRegion[];
+  annotations: ScreenshotAnnotation[];
   notes: string;
   warnings: string[];
   userEdited: boolean;

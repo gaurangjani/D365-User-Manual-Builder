@@ -6,7 +6,6 @@ interface SessionControlsProps {
   onPause: () => Promise<void>;
   onResume: () => Promise<void>;
   onStop: () => Promise<void>;
-  onCaptureStep: () => Promise<void>;
   onExportMarkdown: () => Promise<void>;
   onExportHtml: () => Promise<void>;
   onExportDocx: () => Promise<void>;
@@ -21,7 +20,6 @@ export const SessionControls = ({
   onPause,
   onResume,
   onStop,
-  onCaptureStep,
   onExportMarkdown,
   onExportHtml,
   onExportDocx,
@@ -52,9 +50,6 @@ export const SessionControls = ({
         </button>
         <button onClick={onStop} disabled={!isRecording && !isPaused}>
           Stop
-        </button>
-        <button onClick={onCaptureStep} disabled={!isRecording}>
-          Capture Step
         </button>
         <button onClick={onOpenReview} disabled={session.steps.length === 0}>
           Review Steps

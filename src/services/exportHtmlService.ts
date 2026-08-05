@@ -60,6 +60,7 @@ export const exportSessionToHtml = (
     <p><strong>Process:</strong> ${escapeHtml(session.processName || "-")}</p>
     <p><strong>System:</strong> ${escapeHtml(session.systemType)}</p>
     <p><strong>Environment:</strong> ${escapeHtml(session.environmentName || "-")}</p>
+    <p><strong>Website:</strong> <a href="https://d365finance.uk">d365finance.uk</a></p>
     <hr />
     ${stepRows}
   </body>

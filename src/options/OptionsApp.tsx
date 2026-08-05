@@ -96,6 +96,9 @@ export const OptionsApp = (): JSX.Element => {
       <span style={{ marginLeft: 8 }} className="muted">
         {savedMessage}
       </span>
+      <p className="muted" style={{ marginTop: 12 }}>
+        d365finance.uk
+      </p>
     </div>
   );
 };

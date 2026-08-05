@@ -9,6 +9,45 @@ interface CreateSessionInput {
   environmentName: string;
 }
 
+type StepUpdatePatch = Partial<
+  Pick<
+    Step,
+    | "title"
+    | "instruction"
+    | "notes"
+    | "redactionRegions"
+    | "annotations"
+    | "screenshotDataUrl"
+    | "originalScreenshotDataUrl"
+  >
+>;
+
+const applyStepPatch = (step: Step, patch: StepUpdatePatch): Step => {
+  const updated = { ...step, userEdited: true };
+  if (patch.title !== undefined) {
+    updated.title = patch.title;
+  }
+  if (patch.instruction !== undefined) {
+    updated.instruction = patch.instruction;
+  }
+  if (patch.notes !== undefined) {
+    updated.notes = patch.notes;
+  }
+  if (patch.redactionRegions !== undefined) {
+    updated.redactionRegions = patch.redactionRegions;
+  }
+  if (patch.annotations !== undefined) {
+    updated.annotations = patch.annotations;
+  }
+  if (patch.screenshotDataUrl !== undefined) {
+    updated.screenshotDataUrl = patch.screenshotDataUrl;
+  }
+  if (patch.originalScreenshotDataUrl !== undefined) {
+    updated.originalScreenshotDataUrl = patch.originalScreenshotDataUrl;
+  }
+  return updated;
+};
+
 export const recordingService = {
   createSession(input: CreateSessionInput): RecordingSession {
     const now = nowIso();
@@ -42,13 +81,11 @@ export const recordingService = {
   updateStep(
     session: RecordingSession,
     stepId: string,
-    patch: Partial<Pick<Step, "title" | "instruction" | "notes" | "redactionRegions" | "screenshotDataUrl">>
+    patch: StepUpdatePatch
   ): RecordingSession {
     return {
       ...session,
-      steps: session.steps.map((step) =>
-        step.id === stepId ? { ...step, ...patch, userEdited: true } : step
-      ),
+      steps: session.steps.map((step) => (step.id === stepId ? applyStepPatch(step, patch) : step)),
       updatedAt: nowIso()
     };
   },

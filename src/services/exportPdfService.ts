@@ -91,5 +91,12 @@ export const exportSessionToPdfBlob = async (
     }
   }
 
+  if (y > 280) {
+    doc.addPage();
+    y = 16;
+  }
+  doc.setFontSize(10);
+  addWrappedText(doc, "Website: d365finance.uk", y + 4);
+
   return doc.output("blob");
 };

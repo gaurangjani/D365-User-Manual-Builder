@@ -28,6 +28,7 @@ const sample: RecordingSession = {
       screenshotId: "shot1",
       screenshotDataUrl: "",
       redactionRegions: [],
+      annotations: [],
       notes: "",
       warnings: [],
       userEdited: false

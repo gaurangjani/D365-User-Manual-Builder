@@ -30,9 +30,58 @@ const setStorage = <T>(key: string, value: T): Promise<void> =>
     });
   });
 
+const normalizeSessions = (sessions: RecordingSession[]): { sessions: RecordingSession[]; changed: boolean } => {
+  let changed = false;
+  const normalized = sessions.map((session) => {
+    let sessionChanged = !Array.isArray(session.steps);
+    const steps = (session.steps ?? []).map((step, index) => {
+      const normalizedStep = {
+        ...step,
+        stepNumber: Number.isFinite(step.stepNumber) ? step.stepNumber : index + 1,
+        redactionRegions: Array.isArray(step.redactionRegions) ? step.redactionRegions : [],
+        annotations: Array.isArray(step.annotations) ? step.annotations : [],
+        notes: typeof step.notes === "string" ? step.notes : "",
+        warnings: Array.isArray(step.warnings) ? step.warnings : [],
+        userEdited: typeof step.userEdited === "boolean" ? step.userEdited : false,
+        originalScreenshotDataUrl:
+          step.originalScreenshotDataUrl ?? step.screenshotDataUrl
+      };
+      if (
+        normalizedStep.stepNumber !== step.stepNumber ||
+        normalizedStep.redactionRegions !== step.redactionRegions ||
+        normalizedStep.annotations !== step.annotations ||
+        normalizedStep.notes !== step.notes ||
+        normalizedStep.warnings !== step.warnings ||
+        normalizedStep.userEdited !== step.userEdited ||
+        normalizedStep.originalScreenshotDataUrl !== step.originalScreenshotDataUrl
+      ) {
+        sessionChanged = true;
+      }
+      return normalizedStep;
+    });
+    changed = changed || sessionChanged;
+
+    return {
+      ...session,
+      steps
+    };
+  });
+
+  return { sessions: normalized, changed };
+};
+
 export const storageService = {
   async getSessions(): Promise<RecordingSession[]> {
-    return getStorage<RecordingSession[]>(SESSIONS_KEY, []);
+    const stored = await getStorage<RecordingSession[]>(SESSIONS_KEY, []);
+    if (!Array.isArray(stored)) {
+      await setStorage(SESSIONS_KEY, []);
+      return [];
+    }
+    const normalized = normalizeSessions(stored);
+    if (normalized.changed) {
+      await setStorage(SESSIONS_KEY, normalized.sessions);
+    }
+    return normalized.sessions;
   },
   async saveSessions(sessions: RecordingSession[]): Promise<void> {
     await setStorage(SESSIONS_KEY, sessions);

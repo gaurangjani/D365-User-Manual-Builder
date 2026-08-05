@@ -69,6 +69,7 @@ export const exportSessionToDocxBlob = async (
     new Paragraph(`Process: ${session.processName || "-"}`),
     new Paragraph(`System: ${session.systemType}`),
     new Paragraph(`Environment: ${session.environmentName || "-"}`),
+    new Paragraph("Website: d365finance.uk"),
     new Paragraph("")
   ];
 

@@ -27,6 +27,7 @@ const baseSession = (): RecordingSession => ({
       timestamp: "2024-01-01T00:00:00.000Z",
       screenshotId: "i1",
       redactionRegions: [],
+      annotations: [],
       notes: "",
       warnings: [],
       userEdited: false
@@ -45,6 +46,7 @@ const baseSession = (): RecordingSession => ({
       timestamp: "2024-01-01T00:00:00.000Z",
       screenshotId: "i2",
       redactionRegions: [],
+      annotations: [],
       notes: "",
       warnings: [],
       userEdited: false
@@ -58,5 +60,31 @@ describe("recordingService.deleteStep", () => {
     expect(updated.steps).toHaveLength(1);
     expect(updated.steps[0].id).toBe("s2");
     expect(updated.steps[0].stepNumber).toBe(1);
+  });
+});
+
+describe("recordingService.updateStep", () => {
+  it("updates only provided fields and preserves title/instruction when omitted", () => {
+    const updated = recordingService.updateStep(baseSession(), "s1", {
+      redactionRegions: [{ id: "r1", x: 10, y: 10, width: 20, height: 20 }],
+      annotations: [
+        {
+          id: "a1",
+          type: "rectangle",
+          x: 30,
+          y: 30,
+          width: 40,
+          height: 40,
+          color: "#d1242f",
+          strokeWidth: 3
+        }
+      ]
+    });
+
+    expect(updated.steps[0].title).toBe("Step 1");
+    expect(updated.steps[0].instruction).toBe("Do one.");
+    expect(updated.steps[0].redactionRegions).toHaveLength(1);
+    expect(updated.steps[0].annotations).toHaveLength(1);
+    expect(updated.steps[0].userEdited).toBe(true);
   });
 });
