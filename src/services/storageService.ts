@@ -35,6 +35,12 @@ const normalizeSessions = (sessions: RecordingSession[]): { sessions: RecordingS
   const normalized = sessions.map((session) => {
     let sessionChanged = !Array.isArray(session.steps);
     const steps = (session.steps ?? []).map((step, index) => {
+      const originalScreenshotDataUrl =
+        typeof step.originalScreenshotDataUrl === "string" && step.originalScreenshotDataUrl.length > 0
+          ? step.originalScreenshotDataUrl
+          : undefined;
+      const deduplicatedOriginalScreenshotDataUrl =
+        originalScreenshotDataUrl === step.screenshotDataUrl ? undefined : originalScreenshotDataUrl;
       const normalizedStep = {
         ...step,
         stepNumber: Number.isFinite(step.stepNumber) ? step.stepNumber : index + 1,
@@ -43,8 +49,7 @@ const normalizeSessions = (sessions: RecordingSession[]): { sessions: RecordingS
         notes: typeof step.notes === "string" ? step.notes : "",
         warnings: Array.isArray(step.warnings) ? step.warnings : [],
         userEdited: typeof step.userEdited === "boolean" ? step.userEdited : false,
-        originalScreenshotDataUrl:
-          step.originalScreenshotDataUrl ?? step.screenshotDataUrl
+        originalScreenshotDataUrl: deduplicatedOriginalScreenshotDataUrl
       };
       if (
         normalizedStep.stepNumber !== step.stepNumber ||

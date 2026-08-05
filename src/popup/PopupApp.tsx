@@ -7,6 +7,7 @@ import { SessionForm } from "./components/SessionForm";
 type SessionResponse = { ok: boolean; session?: RecordingSession; error?: string };
 
 export const PopupApp = (): JSX.Element => {
+  const currentYear = new Date().getFullYear();
   const [session, setSession] = useState<RecordingSession | null>(null);
   const [error, setError] = useState("");
 
@@ -112,8 +113,12 @@ export const PopupApp = (): JSX.Element => {
           onDelete={deleteSession}
         />
       )}
-      <p className="muted" style={{ marginTop: 8 }}>
-        d365finance.uk
+      <p className="page-footer" style={{ marginTop: 8 }}>
+        Crafted by{" "}
+        <a href="https://d365finance.uk" target="_blank" rel="noreferrer">
+          d365finance.uk
+        </a>{" "}
+        · {currentYear}
       </p>
     </div>
   );

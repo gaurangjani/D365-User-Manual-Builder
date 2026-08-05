@@ -24,7 +24,7 @@ export const exportSessionToHtml = (
   const stepRows = session.steps
     .map((step) => {
       const imageHtml = options.includeScreenshots && step.screenshotDataUrl
-        ? `<img src="${step.screenshotDataUrl}" alt="Step ${step.stepNumber}" style="max-width:100%; border:1px solid #d0d7de;" />`
+        ? `<img src="${step.screenshotDataUrl}" alt="Step ${step.stepNumber}" style="max-width:100%; border:1px solid #d0d7de; border-radius:10px;" />`
         : "<em>No screenshot</em>";
       const elementRole = [options.includeElement ? step.detectedElementLabel || "-" : "", options.includeRole ? step.detectedElementRole || "-" : ""]
         .filter(Boolean)
@@ -38,13 +38,17 @@ export const exportSessionToHtml = (
       const notesLine = options.includeNotes && step.notes
         ? `<p><strong>Notes:</strong> ${escapeHtml(step.notes)}</p>`
         : "";
-      return `<section style="margin:0 0 24px;">
+      return `<section class="step-card">
   <h2>Step ${step.stepNumber}: ${escapeHtml(step.title)}</h2>
-  <p>${escapeHtml(step.instruction)}</p>
-  ${elementLine}
-  ${urlLine}
-  ${notesLine}
-  ${imageHtml}
+  <p class="instruction">${escapeHtml(step.instruction)}</p>
+  <div class="meta-grid">
+    <p><strong>Action:</strong> ${escapeHtml(step.detectedActionType)}</p>
+    <p><strong>Page:</strong> ${escapeHtml(step.pageTitle || "-")}</p>
+    ${elementLine}
+    ${urlLine}
+    ${notesLine}
+  </div>
+  <div class="image-wrap">${imageHtml}</div>
 </section>`;
     })
     .join("\n");
@@ -54,15 +58,117 @@ export const exportSessionToHtml = (
   <head>
     <meta charset="UTF-8" />
     <title>${escapeHtml(session.title || "D365 Manual")}</title>
+    <style>
+      :root {
+        --bg: #f5f8ff;
+        --surface: #ffffff;
+        --text: #1f2937;
+        --muted: #4b5563;
+        --border: #d1d5db;
+        --accent: #1d4ed8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+        color: var(--text);
+        font-family: "Segoe UI", Arial, sans-serif;
+        line-height: 1.6;
+      }
+      .page {
+        max-width: 1040px;
+        margin: 28px auto;
+        padding: 0 18px 72px;
+      }
+      .hero {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.06);
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        color: #0f172a;
+        font-size: 30px;
+      }
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+      }
+      .meta {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 8px 16px;
+      }
+      .meta p {
+        margin: 0;
+        color: #111827;
+      }
+      .brand-note {
+        margin-top: 14px;
+        color: var(--muted);
+      }
+      .step-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        margin: 0 0 16px;
+        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+      }
+      .step-card h2 {
+        margin: 0 0 8px;
+        color: #0f172a;
+      }
+      .instruction {
+        margin: 0 0 12px;
+        color: #1f2937;
+      }
+      .meta-grid p {
+        margin: 0 0 6px;
+        color: #374151;
+      }
+      .image-wrap {
+        margin-top: 10px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .export-footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 10px 16px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.92);
+        border-top: 1px solid var(--border);
+        backdrop-filter: blur(4px);
+      }
+    </style>
   </head>
-  <body style="font-family:Segoe UI,Arial,sans-serif; margin:24px; line-height:1.5;">
-    <h1>${escapeHtml(session.title || "D365 Process Manual")}</h1>
-    <p><strong>Process:</strong> ${escapeHtml(session.processName || "-")}</p>
-    <p><strong>System:</strong> ${escapeHtml(session.systemType)}</p>
-    <p><strong>Environment:</strong> ${escapeHtml(session.environmentName || "-")}</p>
-    <p><strong>Website:</strong> <a href="https://d365finance.uk">d365finance.uk</a></p>
-    <hr />
-    ${stepRows}
+  <body>
+    <main class="page">
+      <section class="hero">
+        <h1>${escapeHtml(session.title || "D365 Process Manual")}</h1>
+        <p class="subtitle">A step-by-step process guide generated from live D365 capture.</p>
+        <div class="meta">
+          <p><strong>Process:</strong> ${escapeHtml(session.processName || "-")}</p>
+          <p><strong>System:</strong> ${escapeHtml(session.systemType)}</p>
+          <p><strong>Environment:</strong> ${escapeHtml(session.environmentName || "-")}</p>
+        </div>
+        <p class="brand-note">Crafted with D365 Manual Builder by <a href="https://d365finance.uk">d365finance.uk</a></p>
+      </section>
+      ${stepRows}
+    </main>
+    <footer class="export-footer">
+      Crafted with D365 Manual Builder by <a href="https://d365finance.uk">d365finance.uk</a>
+    </footer>
   </body>
 </html>`;
 };

@@ -3,6 +3,7 @@ import type { RecordingSession } from "../models/types";
 import { runtimeSendMessage } from "../utils/browserUtils";
 
 export const SidePanelApp = (): JSX.Element => {
+  const currentYear = new Date().getFullYear();
   const [session, setSession] = useState<RecordingSession | null>(null);
 
   useEffect(() => {
@@ -28,7 +29,13 @@ export const SidePanelApp = (): JSX.Element => {
       ) : (
         <div className="card">No active session.</div>
       )}
-      <p className="muted">d365finance.uk</p>
+      <p className="page-footer">
+        Crafted by{" "}
+        <a href="https://d365finance.uk" target="_blank" rel="noreferrer">
+          d365finance.uk
+        </a>{" "}
+        · {currentYear}
+      </p>
     </div>
   );
 };

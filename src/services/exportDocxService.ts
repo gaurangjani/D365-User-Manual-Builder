@@ -1,4 +1,14 @@
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, ImageRun } from "docx";
+import {
+  AlignmentType,
+  Document,
+  ExternalHyperlink,
+  Footer,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  TextRun
+} from "docx";
 import type { RecordingSession, Step } from "../models/types";
 import type { ExportOptions } from "../models/exportOptions";
 
@@ -69,7 +79,7 @@ export const exportSessionToDocxBlob = async (
     new Paragraph(`Process: ${session.processName || "-"}`),
     new Paragraph(`System: ${session.systemType}`),
     new Paragraph(`Environment: ${session.environmentName || "-"}`),
-    new Paragraph("Website: d365finance.uk"),
+    new Paragraph("Crafted with D365 Manual Builder by d365finance.uk"),
     new Paragraph("")
   ];
 
@@ -80,6 +90,22 @@ export const exportSessionToDocxBlob = async (
   const doc = new Document({
     sections: [
       {
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun("Crafted with D365 Manual Builder by "),
+                  new ExternalHyperlink({
+                    children: [new TextRun({ text: "d365finance.uk", style: "Hyperlink" })],
+                    link: "https://d365finance.uk"
+                  })
+                ]
+              })
+            ]
+          })
+        },
         children: content
       }
     ]

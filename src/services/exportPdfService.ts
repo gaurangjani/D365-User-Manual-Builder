@@ -19,6 +19,22 @@ const addWrappedText = (doc: jsPDF, text: string, y: number): number => {
   return y + lines.length * 6;
 };
 
+const addBrandedFooter = (doc: jsPDF): void => {
+  const footerPrefix = "Crafted with D365 Manual Builder by ";
+  const footerLink = "d365finance.uk";
+  const y = 290;
+  const prefixWidth = doc.getTextWidth(footerPrefix);
+  const linkWidth = doc.getTextWidth(footerLink);
+  const startX = (pageWidth - (prefixWidth + linkWidth)) / 2;
+
+  doc.setFontSize(9);
+  doc.setTextColor(89, 99, 110);
+  doc.text(footerPrefix, startX, y);
+  doc.setTextColor(37, 99, 235);
+  doc.textWithLink(footerLink, startX + prefixWidth, y, { url: "https://d365finance.uk" });
+  doc.setTextColor(31, 35, 40);
+};
+
 export const exportSessionToPdfBlob = async (
   session: RecordingSession,
   options: ExportOptions = defaultOptions
@@ -91,12 +107,11 @@ export const exportSessionToPdfBlob = async (
     }
   }
 
-  if (y > 280) {
-    doc.addPage();
-    y = 16;
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    addBrandedFooter(doc);
   }
-  doc.setFontSize(10);
-  addWrappedText(doc, "Website: d365finance.uk", y + 4);
 
   return doc.output("blob");
 };

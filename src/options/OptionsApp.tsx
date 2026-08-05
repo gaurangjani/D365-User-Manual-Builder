@@ -3,6 +3,7 @@ import type { ExtensionSettings } from "../models/types";
 import { storageService } from "../services/storageService";
 
 export const OptionsApp = (): JSX.Element => {
+  const currentYear = new Date().getFullYear();
   const [settings, setSettings] = useState<ExtensionSettings>({
     assistedCapture: true,
     showRecordingBadge: true,
@@ -25,30 +26,32 @@ export const OptionsApp = (): JSX.Element => {
 
   return (
     <div className="container" style={{ maxWidth: 760 }}>
-      <h2>D365 Manual Builder - Options</h2>
-      <p className="muted">No telemetry upload. No credential capture. Local-first storage.</p>
       <div className="card">
-        <label>
+        <h2>D365 Manual Builder - Options</h2>
+        <p className="muted">No telemetry upload. No credential capture. Local-first storage.</p>
+      </div>
+      <div className="card">
+        <label className="checkbox-row">
           <input
             type="checkbox"
             checked={settings.assistedCapture}
             onChange={(e) => setSettings({ ...settings, assistedCapture: e.target.checked })}
           />
-          Assisted auto-capture while recording (capture steps on click/change/Enter/Tab)
+          <span>Assisted auto-capture while recording (capture steps on click/change/Enter/Tab)</span>
         </label>
       </div>
       <div className="card">
-        <label>
+        <label className="checkbox-row">
           <input
             type="checkbox"
             checked={settings.showRecordingBadge}
             onChange={(e) => setSettings({ ...settings, showRecordingBadge: e.target.checked })}
           />
-          Show recording badge on D365 pages
+          <span>Show recording badge on D365 pages</span>
         </label>
       </div>
       <div className="card">
-        <label>
+        <label className="checkbox-row">
           <input
             type="checkbox"
             checked={settings.autoSuggestInstruction}
@@ -56,12 +59,12 @@ export const OptionsApp = (): JSX.Element => {
               setSettings({ ...settings, autoSuggestInstruction: e.target.checked })
             }
           />
-          Auto-suggest instruction text on capture
+          <span>Auto-suggest instruction text on capture</span>
         </label>
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Export content options</h3>
-        <label>
+        <label className="checkbox-row">
           <input
             type="checkbox"
             checked={settings.includeElementInExport}
@@ -69,10 +72,9 @@ export const OptionsApp = (): JSX.Element => {
               setSettings({ ...settings, includeElementInExport: e.target.checked })
             }
           />
-          Include Element in exported manuals
+          <span>Include Element in exported manuals</span>
         </label>
-        <br />
-        <label>
+        <label className="checkbox-row" style={{ marginTop: 10 }}>
           <input
             type="checkbox"
             checked={settings.includeRoleInExport}
@@ -80,25 +82,30 @@ export const OptionsApp = (): JSX.Element => {
               setSettings({ ...settings, includeRoleInExport: e.target.checked })
             }
           />
-          Include Role in exported manuals
+          <span>Include Role in exported manuals</span>
         </label>
-        <br />
-        <label>
+        <label className="checkbox-row" style={{ marginTop: 10 }}>
           <input
             type="checkbox"
             checked={settings.includeUrlInExport}
             onChange={(e) => setSettings({ ...settings, includeUrlInExport: e.target.checked })}
           />
-          Include URL in exported manuals
+          <span>Include URL in exported manuals</span>
         </label>
       </div>
-      <button onClick={save}>Save options</button>
-      <span style={{ marginLeft: 8 }} className="muted">
-        {savedMessage}
-      </span>
-      <p className="muted" style={{ marginTop: 12 }}>
-        d365finance.uk
-      </p>
+      <div className="card">
+        <button onClick={save}>Save options</button>
+        <span style={{ marginLeft: 8 }} className="muted">
+          {savedMessage}
+        </span>
+        <p className="page-footer" style={{ marginBottom: 0 }}>
+          Crafted with D365 Manual Builder by{" "}
+          <a href="https://d365finance.uk" target="_blank" rel="noreferrer">
+            d365finance.uk
+          </a>{" "}
+          · {currentYear}
+        </p>
+      </div>
     </div>
   );
 };

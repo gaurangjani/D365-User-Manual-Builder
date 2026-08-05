@@ -201,7 +201,6 @@ const buildStep = (
     timestamp: nowIso(),
     screenshotId: uuid(),
     screenshotDataUrl,
-    originalScreenshotDataUrl: screenshotDataUrl,
     redactionRegions: [],
     annotations: [],
     notes: "",
