@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+const rootDir = import.meta.dirname;
+
 export default defineConfig({
   base: "./",
   plugins: [react()],
@@ -12,12 +14,12 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       input: {
-        popup: resolve(__dirname, "popup.html"),
-        options: resolve(__dirname, "options.html"),
-        review: resolve(__dirname, "review.html"),
-        sidepanel: resolve(__dirname, "sidepanel.html"),
-        background: resolve(__dirname, "src/background/serviceWorker.ts"),
-        content: resolve(__dirname, "src/content/contentScript.ts")
+        popup: resolve(rootDir, "popup.html"),
+        options: resolve(rootDir, "options.html"),
+        review: resolve(rootDir, "review.html"),
+        sidepanel: resolve(rootDir, "sidepanel.html"),
+        background: resolve(rootDir, "src/background/serviceWorker.ts"),
+        content: resolve(rootDir, "src/content/contentScript.ts")
       },
       output: {
         entryFileNames: "assets/[name].js",

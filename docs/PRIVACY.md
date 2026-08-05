@@ -15,7 +15,7 @@ When a user captures a step, the extension stores:
 - Page title and sanitised URL.
 - Basic detected UI metadata (role/label/action type).
 - User-authored instruction and notes.
-- Optional redaction regions.
+- Optional redaction regions and annotations.
 
 ## Data not captured
 

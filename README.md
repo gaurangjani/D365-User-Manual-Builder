@@ -9,7 +9,7 @@ This scaffold implements the core product architecture and **Phases 1-4 baseline
 1. MV3 extension with background service worker and D365 content script.
 2. React popup, side panel, options page, and review page.
 3. Local-first recording session lifecycle: create, start, pause, resume, stop, delete.
-4. Assisted auto-capture during recording (user-controlled, no silent background recording) plus manual step capture.
+4. Assisted auto-capture during recording (user-controlled, no silent background recording).
 5. D365-safe DOM detection (page title, form/header hints, element metadata).
 6. Sensitive-field warning hints and screenshot redaction workflow.
 7. Local storage using `chrome.storage.local`.
@@ -97,7 +97,7 @@ npm run lint
 2. Open extension popup and create a recording session.
 3. Start recording.
 4. Execute business actions in D365.
-5. Steps are auto-captured while recording (or use **Capture Step** manually).
+5. Steps are auto-captured while recording.
 6. Open **Review Steps** to edit text, remove unwanted steps, and redact screenshots.
 7. Export directly from popup or review page as Markdown, HTML, Word, or PDF.
 
@@ -117,3 +117,11 @@ These are enabled by default and can be turned off per user preference.
 - Guided instruction templates and policy checks.
 - Richer DOCX/PDF formatting templates and branding packs.
 - Optional enterprise-controlled integrations (SharePoint, DevOps Wiki, etc.).
+
+## Documentation
+
+Project documentation is maintained in [`docs/`](docs):
+
+- [User Manual](docs/D365%20Manual%20Builder%20%E2%80%94%20User%20Manual.md)
+- [Privacy Statement](docs/PRIVACY.md)
+- [Security Policy](docs/SECURITY.md)
