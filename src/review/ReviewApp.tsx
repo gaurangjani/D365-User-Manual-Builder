@@ -13,6 +13,7 @@ export const ReviewApp = (): JSX.Element => {
   const [drafts, setDrafts] = useState<Record<string, StepDraft>>({});
   const [manualDraft, setManualDraft] = useState<ManualDraft | null>(null);
   const [error, setError] = useState("");
+  const [regenerateNotice, setRegenerateNotice] = useState("");
 
   const refresh = async (): Promise<void> => {
     const response = await runtimeSendMessage<{ ok: boolean; session: RecordingSession | null }>({
@@ -176,6 +177,7 @@ export const ReviewApp = (): JSX.Element => {
     if (!session) {
       return;
     }
+    setRegenerateNotice("");
     const response = await runtimeSendMessage<SessionResponse>({
       type: "GENERATE_MANUAL_DRAFT",
       payload: { sessionId: session.id }
@@ -250,6 +252,9 @@ export const ReviewApp = (): JSX.Element => {
     if (!session) {
       return;
     }
+    setRegenerateNotice("");
+    const previousSection = manualDraft?.sections.find((section) => section.id === sectionId);
+    const previousSnapshot = previousSection ? JSON.stringify(previousSection) : "";
     const response = await runtimeSendMessage<SessionResponse>({
       type: "REGENERATE_MANUAL_SECTION",
       payload: { sessionId: session.id, sectionId }
@@ -258,7 +263,17 @@ export const ReviewApp = (): JSX.Element => {
       setError(response.error ?? "Failed to regenerate section.");
       return;
     }
-    setSession(response.session ?? null);
+    const nextSession = response.session ?? null;
+    const nextSection = nextSession?.manualDraft?.sections.find((section) => section.id === sectionId);
+    const nextSnapshot = nextSection ? JSON.stringify(nextSection) : "";
+    if (nextSnapshot && nextSnapshot !== previousSnapshot) {
+      setRegenerateNotice("Section regenerated successfully with updated AI content.");
+    } else if (nextSnapshot) {
+      setRegenerateNotice("Regenerate completed, but AI returned similar content for this section.");
+    } else {
+      setRegenerateNotice("Regenerate completed, but no section output was returned.");
+    }
+    setSession(nextSession);
   };
 
   if (!session) {
@@ -309,6 +324,7 @@ export const ReviewApp = (): JSX.Element => {
           <p className="muted">
             Mode: {manualDraft.verbosityMode.replaceAll("_", " ")} · Generator: {manualDraft.generatedWith}
           </p>
+          {regenerateNotice ? <div className="card">{regenerateNotice}</div> : null}
           {manualDraft.qualityIssues.length > 0 ? (
             <div className="card danger">
               {manualDraft.qualityIssues.map((issue) => (

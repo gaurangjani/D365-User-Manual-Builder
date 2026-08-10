@@ -14,15 +14,17 @@ This scaffold implements the core product architecture and **Phases 1-4 baseline
 6. Sensitive-field warning hints and screenshot redaction workflow.
 7. Local storage using `chrome.storage.local`.
 8. AI-assisted manual draft generation with section-level Purpose, Why, Expected Outcome, Notes, and Validation.
-9. Markdown, HTML, Word (DOCX), and PDF export with download.
-10. Export-field toggles (Element, Role, URL) configurable in Options.
+9. Configurable AI providers: OpenAI, Anthropic, OpenRouter, Google Gemini, Opencode, and Microsoft Copilot-compatible endpoints.
+10. AI authentication modes: API key for all providers, plus provider login for Google Gemini and Microsoft Copilot modes.
+11. Markdown, HTML, Word (DOCX), and PDF export with download.
+12. Export-field toggles (Element, Role, URL) configurable in Options.
 
 ## Security and privacy defaults
 
 - No silent monitoring: capture is user-initiated.
 - No credential collection: no passwords, cookies, tokens, localStorage/sessionStorage extraction.
 - No external uploads by default.
-- Optional OpenAI rewrite is user-triggered and disabled by default.
+- Optional AI rewrite is user-triggered and disabled by default.
 - Local-first data storage.
 - Visible in-page recording indicator while recording.
 - Review-and-edit before export.

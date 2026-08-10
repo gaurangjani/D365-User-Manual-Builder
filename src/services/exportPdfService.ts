@@ -13,10 +13,38 @@ const defaultOptions: ExportOptions = {
   includeUrl: true
 };
 
+const getManualStepScreenshot = (
+  session: RecordingSession,
+  sourceStepIds: string[]
+): string => {
+  for (const sourceStepId of sourceStepIds) {
+    const sourceStep = session.steps.find((step) => step.id === sourceStepId);
+    if (sourceStep?.screenshotDataUrl) {
+      return sourceStep.screenshotDataUrl;
+    }
+  }
+  return "";
+};
+
 const addWrappedText = (doc: jsPDF, text: string, y: number): number => {
   const lines = doc.splitTextToSize(text, contentWidth);
   doc.text(lines, margin, y);
   return y + lines.length * 6;
+};
+
+const addLabeledText = (doc: jsPDF, label: string, value: string, y: number): number => {
+  return addWrappedText(doc, `${label}: ${value || "-"}`, y);
+};
+
+const addSectionHeader = (doc: jsPDF, title: string, y: number): number => {
+  const headerHeight = 8;
+  doc.setFillColor(234, 242, 255);
+  doc.roundedRect(margin, y - 5, contentWidth, headerHeight, 1, 1, "F");
+  doc.setFontSize(12);
+  doc.setTextColor(29, 78, 216);
+  doc.text(title, margin + 2, y);
+  doc.setTextColor(31, 35, 40);
+  return y + 6;
 };
 
 const addBrandedFooter = (doc: jsPDF): void => {
@@ -43,13 +71,14 @@ export const exportSessionToPdfBlob = async (
   let y = 16;
 
   doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
   doc.text(session.title || "D365 Process Manual", margin, y);
   y += 8;
 
   doc.setFontSize(10);
-  y = addWrappedText(doc, `Process: ${session.processName || "-"}`, y);
-  y = addWrappedText(doc, `System: ${session.systemType}`, y);
-  y = addWrappedText(doc, `Environment: ${session.environmentName || "-"}`, y + 2);
+  y = addLabeledText(doc, "Process", session.processName || "-", y);
+  y = addLabeledText(doc, "System", session.systemType, y);
+  y = addLabeledText(doc, "Environment", session.environmentName || "-", y + 2);
 
   if (session.manualDraft?.sections?.length) {
     for (const section of session.manualDraft.sections) {
@@ -58,35 +87,51 @@ export const exportSessionToPdfBlob = async (
         y = 16;
       }
 
-      doc.setFontSize(13);
-      y = addWrappedText(doc, section.title, y + 4);
+      y = addSectionHeader(doc, section.title, y + 4);
       doc.setFontSize(10);
-      y = addWrappedText(doc, `Purpose: ${section.purpose}`, y);
-      y = addWrappedText(doc, `Why: ${section.why}`, y);
-      y = addWrappedText(doc, `Summary: ${section.summary}`, y);
-      y = addWrappedText(doc, `Prerequisites: ${section.prerequisites.join("; ") || "-"}`, y);
-      y = addWrappedText(doc, `Validation: ${section.validation}`, y);
+      y = addLabeledText(doc, "Purpose", section.purpose, y);
+      y = addLabeledText(doc, "Why", section.why, y);
+      y = addLabeledText(doc, "Summary", section.summary, y);
+      y = addLabeledText(doc, "Prerequisites", section.prerequisites.join("; ") || "-", y);
+      y = addLabeledText(doc, "Validation", section.validation, y);
       if (options.includeNotes && section.notes.length > 0) {
-        y = addWrappedText(doc, `Section notes: ${section.notes.join("; ")}`, y);
+        y = addLabeledText(doc, "Section notes", section.notes.join("; "), y);
       }
 
       for (const step of section.steps) {
+        const screenshotDataUrl = getManualStepScreenshot(session, step.sourceStepIds);
         if (y > 250) {
           doc.addPage();
           y = 16;
         }
-        doc.setFontSize(11);
-        y = addWrappedText(doc, `Step ${step.stepNumber}: ${step.title}`, y + 3);
+        y = addSectionHeader(doc, `Step ${step.stepNumber}: ${step.title}`, y + 3);
         doc.setFontSize(10);
-        y = addWrappedText(doc, `Purpose: ${step.purpose}`, y);
-        y = addWrappedText(doc, `Instruction: ${step.instruction}`, y);
-        y = addWrappedText(doc, `Expected outcome: ${step.expectedOutcome}`, y);
-        y = addWrappedText(doc, `Why it matters: ${step.whyItMatters}`, y);
+        y = addLabeledText(doc, "Purpose", step.purpose, y);
+        y = addLabeledText(doc, "Instruction", step.instruction, y);
+        y = addLabeledText(doc, "Expected outcome", step.expectedOutcome, y);
+        y = addLabeledText(doc, "Why it matters", step.whyItMatters, y);
         if (options.includeNotes) {
-          y = addWrappedText(doc, `Notes: ${step.notes}`, y);
+          y = addLabeledText(doc, "Notes", step.notes, y);
         }
         if (step.warnings.length > 0) {
-          y = addWrappedText(doc, `Warnings: ${step.warnings.join("; ")}`, y);
+          y = addLabeledText(doc, "Warnings", step.warnings.join("; "), y);
+        }
+        if (options.includeScreenshots && screenshotDataUrl.startsWith("data:image") && y < 240) {
+          try {
+            const props = doc.getImageProperties(screenshotDataUrl);
+            const ratio = props.width > 0 ? props.height / props.width : 0.5625;
+            const targetWidth = contentWidth;
+            const targetHeight = Math.min(120, Math.max(50, targetWidth * ratio));
+            if (y + targetHeight + 4 > 285) {
+              doc.addPage();
+              y = 16;
+            }
+            y = addLabeledText(doc, "Screenshot", "Captured evidence", y);
+            doc.addImage(screenshotDataUrl, "PNG", margin, y + 2, targetWidth, targetHeight, undefined, "FAST");
+            y += targetHeight + 6;
+          } catch {
+            y += 3;
+          }
         }
         y += 2;
       }

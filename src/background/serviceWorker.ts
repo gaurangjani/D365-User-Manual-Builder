@@ -3,6 +3,7 @@ import { exportSessionToDocxBlob } from "../services/exportDocxService";
 import { exportSessionToHtml } from "../services/exportHtmlService";
 import { exportSessionToMarkdown } from "../services/exportMarkdownService";
 import { exportSessionToPdfBlob } from "../services/exportPdfService";
+import { aiAuthService } from "../services/aiAuthService";
 import { manualGeneratorService } from "../services/manualGeneratorService";
 import { manualQualityService } from "../services/manualQualityService";
 import { recordingService } from "../services/recordingService";
@@ -77,7 +78,10 @@ type Message =
   | { type: "EXPORT_HTML"; payload: { sessionId: string } }
   | { type: "EXPORT_DOCX"; payload: { sessionId: string } }
   | { type: "EXPORT_PDF"; payload: { sessionId: string } }
-  | { type: "INTERACTION_EVENT"; payload: CaptureContext };
+  | { type: "INTERACTION_EVENT"; payload: CaptureContext }
+  | { type: "AI_PROVIDER_LOGIN" }
+  | { type: "AI_PROVIDER_LOGOUT" }
+  | { type: "AI_TEST_PROVIDER_CONNECTION" };
 
 let lastAutoCaptureKey = "";
 let lastAutoCaptureAt = 0;
@@ -206,13 +210,28 @@ const upsertManualDraft = (session: RecordingSession, manualDraft: ManualDraft):
   updatedAt: nowIso()
 });
 
+const resolveDraftSessionForExport = async (
+  session: RecordingSession,
+  settings: ExtensionSettings
+): Promise<RecordingSession> => {
+  if (settings.enableAiManualRewrite) {
+    // AI-first policy: always try to regenerate latest AI draft before export.
+    return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+  }
+  if (session.manualDraft) {
+    return session;
+  }
+  return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+};
+
 const buildStep = (
   session: RecordingSession,
   context: CaptureContext,
   screenshotDataUrl: string,
   settings: ExtensionSettings,
   titleOverride?: string,
-  instructionOverride?: string
+  instructionOverride?: string,
+  captureWarning?: string
 ): Step => {
   const stepNumber = session.steps.length + 1;
   const suggestedTitle = settings.autoSuggestInstruction ? suggestTitle(context, stepNumber) : `Step ${stepNumber}`;
@@ -232,11 +251,11 @@ const buildStep = (
     systemType: context.systemType ?? session.systemType,
     timestamp: nowIso(),
     screenshotId: uuid(),
-    screenshotDataUrl,
+    ...(screenshotDataUrl ? { screenshotDataUrl } : {}),
     redactionRegions: [],
     annotations: [],
     notes: "",
-    warnings: context.warnings ?? [],
+    warnings: [...(context.warnings ?? []), ...(captureWarning ? [captureWarning] : [])],
     userEdited: false
   };
 };
@@ -265,8 +284,15 @@ const autoCaptureFromInteraction = async (context: CaptureContext): Promise<void
   lastAutoCaptureKey = eventKey;
   lastAutoCaptureAt = now;
 
-  const screenshotDataUrl = await screenshotService.captureActiveTab();
-  const step = buildStep(session, context, screenshotDataUrl, settings);
+  let screenshotDataUrl = "";
+  let captureWarning = "";
+  try {
+    screenshotDataUrl = await screenshotService.captureActiveTab();
+  } catch {
+    captureWarning = "Screenshot capture failed for this step; text capture was still recorded.";
+  }
+
+  const step = buildStep(session, context, screenshotDataUrl, settings, undefined, undefined, captureWarning);
   const updated = recordingService.addStep(session, step);
   await persistSessionUpdate(sessions, updated);
 };
@@ -399,6 +425,37 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       return;
     }
 
+    if (message.type === "AI_PROVIDER_LOGIN") {
+      const settings = await storageService.getSettings();
+      const result = await aiAuthService.login(settings);
+      await storageService.saveSettings({
+        ...settings,
+        aiAuthMode: "provider_login",
+        aiAccessToken: result.accessToken,
+        aiAccessTokenExpiresAt: result.expiresAt
+      });
+      sendResponse({ ok: true, expiresAt: result.expiresAt });
+      return;
+    }
+
+    if (message.type === "AI_PROVIDER_LOGOUT") {
+      const settings = await storageService.getSettings();
+      await storageService.saveSettings({
+        ...settings,
+        aiAccessToken: "",
+        aiAccessTokenExpiresAt: ""
+      });
+      sendResponse({ ok: true });
+      return;
+    }
+
+    if (message.type === "AI_TEST_PROVIDER_CONNECTION") {
+      const settings = await storageService.getSettings();
+      const messageText = await manualGeneratorService.testProviderConnection(settings);
+      sendResponse({ ok: true, message: messageText });
+      return;
+    }
+
     if (message.type === "UPDATE_STEP") {
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
@@ -464,9 +521,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const draftSession = session.manualDraft
-        ? session
-        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const draftSession = await resolveDraftSessionForExport(session, settings);
       const markdown = exportSessionToMarkdown(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.md`;
       await downloadText(filename, markdown, "text/markdown;charset=utf-8");
@@ -480,9 +535,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const draftSession = session.manualDraft
-        ? session
-        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const draftSession = await resolveDraftSessionForExport(session, settings);
       const html = exportSessionToHtml(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.html`;
       await downloadText(filename, html, "text/html;charset=utf-8");
@@ -496,9 +549,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const draftSession = session.manualDraft
-        ? session
-        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const draftSession = await resolveDraftSessionForExport(session, settings);
       const blob = await exportSessionToDocxBlob(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.docx`;
       await downloadBlob(filename, blob);
@@ -512,9 +563,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const draftSession = session.manualDraft
-        ? session
-        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const draftSession = await resolveDraftSessionForExport(session, settings);
       const blob = await exportSessionToPdfBlob(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.pdf`;
       await downloadBlob(filename, blob);

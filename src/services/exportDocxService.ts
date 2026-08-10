@@ -30,24 +30,44 @@ const defaultOptions: ExportOptions = {
   includeUrl: true
 };
 
+const createLabeledParagraph = (label: string, value: string): Paragraph =>
+  new Paragraph({
+    spacing: { after: 120 },
+    children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(value || "-")]
+  });
+
+const getManualStepScreenshot = (
+  session: RecordingSession,
+  sourceStepIds: string[]
+): string => {
+  for (const sourceStepId of sourceStepIds) {
+    const sourceStep = session.steps.find((step) => step.id === sourceStepId);
+    if (sourceStep?.screenshotDataUrl) {
+      return sourceStep.screenshotDataUrl;
+    }
+  }
+  return "";
+};
+
 const createStepParagraphs = (step: Step, options: ExportOptions): Paragraph[] => {
   const paragraphs: Paragraph[] = [
     new Paragraph({
       heading: HeadingLevel.HEADING_2,
+      spacing: { before: 240, after: 120 },
       children: [new TextRun(`Step ${step.stepNumber}: ${step.title}`)]
     }),
-    new Paragraph(step.instruction),
-    new Paragraph(`Action: ${step.detectedActionType}`)
+    createLabeledParagraph("Instruction", step.instruction),
+    createLabeledParagraph("Action", step.detectedActionType)
   ];
 
   if (options.includeElement) {
-    paragraphs.push(new Paragraph(`Element: ${step.detectedElementLabel || "-"}`));
+    paragraphs.push(createLabeledParagraph("Element", step.detectedElementLabel || "-"));
   }
   if (options.includeRole) {
-    paragraphs.push(new Paragraph(`Role: ${step.detectedElementRole || "-"}`));
+    paragraphs.push(createLabeledParagraph("Role", step.detectedElementRole || "-"));
   }
   if (options.includeUrl) {
-    paragraphs.push(new Paragraph(`URL: ${step.sanitisedUrl || "-"}`));
+    paragraphs.push(createLabeledParagraph("URL", step.sanitisedUrl || "-"));
   }
 
   if (options.includeScreenshots && step.screenshotDataUrl?.startsWith("data:image")) {
@@ -64,7 +84,7 @@ const createStepParagraphs = (step: Step, options: ExportOptions): Paragraph[] =
   }
 
   if (options.includeNotes && step.notes.trim()) {
-    paragraphs.push(new Paragraph(`Notes: ${step.notes}`));
+    paragraphs.push(createLabeledParagraph("Notes", step.notes));
   }
 
   return paragraphs;
@@ -75,48 +95,75 @@ export const exportSessionToDocxBlob = async (
   options: ExportOptions = defaultOptions
 ): Promise<Blob> => {
   const content: Paragraph[] = [
-    new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(session.title)] }),
-    new Paragraph(`Process: ${session.processName || "-"}`),
-    new Paragraph(`System: ${session.systemType}`),
-    new Paragraph(`Environment: ${session.environmentName || "-"}`),
-    new Paragraph("Crafted with D365 Manual Builder by d365finance.uk"),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 240 },
+      children: [new TextRun({ text: session.title, bold: true })]
+    }),
+    createLabeledParagraph("Process", session.processName || "-"),
+    createLabeledParagraph("System", session.systemType),
+    createLabeledParagraph("Environment", session.environmentName || "-"),
+    new Paragraph({
+      spacing: { after: 240 },
+      children: [new TextRun({ text: "Crafted with D365 Manual Builder by d365finance.uk", italics: true })]
+    }),
     new Paragraph("")
   ];
 
   if (session.manualDraft?.sections?.length) {
     for (const section of session.manualDraft.sections) {
       content.push(
-        new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(section.title)] }),
-        new Paragraph(`Purpose: ${section.purpose}`),
-        new Paragraph(`Why: ${section.why}`),
-        new Paragraph(`Summary: ${section.summary}`),
-        new Paragraph(`Prerequisites: ${section.prerequisites.join("; ") || "-"}`),
-        new Paragraph(`Validation: ${section.validation}`)
+        new Paragraph({
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 280, after: 120 },
+          children: [new TextRun({ text: section.title, bold: true })]
+        }),
+        createLabeledParagraph("Purpose", section.purpose),
+        createLabeledParagraph("Why", section.why),
+        createLabeledParagraph("Summary", section.summary),
+        createLabeledParagraph("Prerequisites", section.prerequisites.join("; ") || "-"),
+        createLabeledParagraph("Validation", section.validation)
       );
 
       if (options.includeNotes && section.notes.length > 0) {
-        content.push(new Paragraph(`Section notes: ${section.notes.join("; ")}`));
+      content.push(createLabeledParagraph("Section notes", section.notes.join("; ")));
       }
       if (section.troubleshooting.length > 0) {
-        content.push(new Paragraph(`Troubleshooting: ${section.troubleshooting.join("; ")}`));
+      content.push(createLabeledParagraph("Troubleshooting", section.troubleshooting.join("; ")));
       }
 
       for (const step of section.steps) {
+        const screenshotDataUrl = getManualStepScreenshot(session, step.sourceStepIds);
         content.push(
           new Paragraph({
             heading: HeadingLevel.HEADING_3,
+            spacing: { before: 200, after: 80 },
             children: [new TextRun(`Step ${step.stepNumber}: ${step.title}`)]
           }),
-          new Paragraph(`Purpose: ${step.purpose}`),
-          new Paragraph(`Instruction: ${step.instruction}`),
-          new Paragraph(`Expected outcome: ${step.expectedOutcome}`),
-          new Paragraph(`Why it matters: ${step.whyItMatters}`)
+          createLabeledParagraph("Purpose", step.purpose),
+          createLabeledParagraph("Instruction", step.instruction),
+          createLabeledParagraph("Expected outcome", step.expectedOutcome),
+          createLabeledParagraph("Why it matters", step.whyItMatters)
         );
         if (options.includeNotes) {
-          content.push(new Paragraph(`Notes: ${step.notes}`));
+          content.push(createLabeledParagraph("Notes", step.notes));
         }
         if (step.warnings.length > 0) {
-          content.push(new Paragraph(`Warnings: ${step.warnings.join("; ")}`));
+          content.push(createLabeledParagraph("Warnings", step.warnings.join("; ")));
+        }
+        if (options.includeScreenshots && screenshotDataUrl.startsWith("data:image")) {
+          content.push(
+            createLabeledParagraph("Screenshot", "Captured evidence"),
+            new Paragraph({
+              children: [
+                new ImageRun({
+                  data: base64ToUint8Array(screenshotDataUrl),
+                  transformation: { width: 520, height: 300 }
+                })
+              ]
+            })
+          );
         }
         content.push(new Paragraph(""));
       }

@@ -17,6 +17,19 @@ const defaultOptions: ExportOptions = {
   includeUrl: true
 };
 
+const getManualStepScreenshot = (
+  session: RecordingSession,
+  sourceStepIds: string[]
+): string => {
+  for (const sourceStepId of sourceStepIds) {
+    const sourceStep = session.steps.find((step) => step.id === sourceStepId);
+    if (sourceStep?.screenshotDataUrl) {
+      return sourceStep.screenshotDataUrl;
+    }
+  }
+  return "";
+};
+
 export const exportSessionToHtml = (
   session: RecordingSession,
   options: ExportOptions = defaultOptions
@@ -26,6 +39,11 @@ export const exportSessionToHtml = (
       .map((section) => {
         const stepRows = section.steps
           .map((step) => {
+            const screenshotDataUrl = getManualStepScreenshot(session, step.sourceStepIds);
+            const imageHtml =
+              options.includeScreenshots && screenshotDataUrl
+                ? `<img src="${screenshotDataUrl}" alt="Step ${step.stepNumber}" style="max-width:100%; border:1px solid #d0d7de; border-radius:10px;" />`
+                : "";
             const warnings =
               step.warnings.length > 0
                 ? `<p><strong>Warnings:</strong> ${escapeHtml(step.warnings.join("; "))}</p>`
@@ -41,6 +59,7 @@ export const exportSessionToHtml = (
   <p><strong>Why it matters:</strong> ${escapeHtml(step.whyItMatters)}</p>
   ${notes}
   ${warnings}
+  ${imageHtml}
 </article>`;
           })
           .join("\n");

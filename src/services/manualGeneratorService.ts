@@ -1,4 +1,5 @@
 import type {
+  AiProvider,
   ExtensionSettings,
   ManualDraft,
   ManualSection,
@@ -16,6 +17,11 @@ interface GroupedSteps {
   steps: Step[];
 }
 
+interface GenerateOptions {
+  temperature: number;
+  regenerateSectionId?: string;
+}
+
 interface OpenAiChoiceMessage {
   content?: string | null;
 }
@@ -27,6 +33,56 @@ interface OpenAiChoice {
 interface OpenAiResponse {
   choices?: OpenAiChoice[];
 }
+
+interface AnthropicContentItem {
+  text?: string;
+}
+
+interface AnthropicResponse {
+  content?: AnthropicContentItem[];
+}
+
+interface GeminiPart {
+  text?: string;
+}
+
+interface GeminiCandidate {
+  content?: {
+    parts?: GeminiPart[];
+  };
+}
+
+interface GeminiResponse {
+  candidates?: GeminiCandidate[];
+  output_text?: string;
+}
+
+interface RequestConfig {
+  endpoint: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+const APP_TITLE = "D365 Manual Builder";
+const APP_REFERER = "https://d365finance.uk";
+
+const DEFAULT_ENDPOINTS: Record<AiProvider, string> = {
+  openai: "https://api.openai.com/v1/chat/completions",
+  anthropic: "https://api.anthropic.com/v1/messages",
+  openrouter: "https://openrouter.ai/api/v1/chat/completions",
+  google_gemini: "https://generativelanguage.googleapis.com/v1beta/interactions",
+  opencode: "https://api.opencode.ai/v1/chat/completions",
+  microsoft_copilot: ""
+};
+
+const DEFAULT_MODELS: Record<AiProvider, string> = {
+  openai: "gpt-4o-mini",
+  anthropic: "claude-3-5-sonnet-latest",
+  openrouter: "openai/gpt-4o-mini",
+  google_gemini: "gemini-1.5-flash",
+  opencode: "gpt-4o-mini",
+  microsoft_copilot: "gpt-4o-mini"
+};
 
 const safeText = (value: string | undefined, fallback: string): string => {
   const trimmed = (value ?? "").trim();
@@ -117,11 +173,7 @@ const groupSteps = (session: RecordingSession): GroupedSteps[] => {
     const key = baseTitle.toLowerCase();
     const existing = groups.get(key);
     if (!existing) {
-      groups.set(key, {
-        key,
-        title: baseTitle,
-        steps: [step]
-      });
+      groups.set(key, { key, title: baseTitle, steps: [step] });
       continue;
     }
     existing.steps.push(step);
@@ -146,9 +198,7 @@ const buildTemplateDraft = (session: RecordingSession, mode: ManualVerbosityMode
         "Required master data and permissions are available."
       ],
       validation: "Review confirmation messages and ensure saved data appears as expected.",
-      notes: group.steps
-        .map((step) => step.notes.trim())
-        .filter((note) => note.length > 0),
+      notes: group.steps.map((step) => step.notes.trim()).filter((note) => note.length > 0),
       troubleshooting: verbosity.includeTroubleshooting
         ? ["If values do not save, refresh the form and verify mandatory fields."]
         : [],
@@ -168,7 +218,18 @@ const buildTemplateDraft = (session: RecordingSession, mode: ManualVerbosityMode
   return draft;
 };
 
-const buildAiPrompt = (session: RecordingSession, draft: ManualDraft): string => {
+const parseSourceUrls = (value: string): string[] =>
+  value
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
+const buildAiPrompt = (
+  session: RecordingSession,
+  draft: ManualDraft,
+  settings: ExtensionSettings,
+  options: GenerateOptions
+): string => {
   const source = {
     title: session.title,
     processName: session.processName,
@@ -200,6 +261,23 @@ const buildAiPrompt = (session: RecordingSession, draft: ManualDraft): string =>
     }))
   };
 
+  const docsUrls = parseSourceUrls(settings.microsoftDocsSources);
+  const sourcePolicyLines = settings.enforceMicrosoftDocsOnly
+    ? [
+        "7. Use ONLY information present in the input JSON and the provided Microsoft Docs URLs.",
+        "8. Do not introduce guidance that is not supported by the input or Microsoft Docs URLs.",
+        "9. If a claim is uncertain, keep wording neutral and avoid adding unsupported details.",
+        `Microsoft Docs URLs: ${docsUrls.join(", ")}`
+      ]
+    : [];
+
+  const regenerateLines = options.regenerateSectionId
+    ? [
+        `10. Regenerate section id "${options.regenerateSectionId}" with new wording and structure variations while preserving meaning.`,
+        "11. Keep all other sections stable unless required for consistency."
+      ]
+    : [];
+
   return [
     "Rewrite this D365 user manual draft as a business-facing user manual.",
     "Do not output low-level automation script language.",
@@ -210,40 +288,79 @@ const buildAiPrompt = (session: RecordingSession, draft: ManualDraft): string =>
     "4. For each step include: id, stepNumber, title, purpose, instruction, expectedOutcome, whyItMatters, notes, warnings, sourceStepIds.",
     "5. Avoid coordinates, selectors, technical DOM terms.",
     "6. Ensure every section and step has clear why/purpose language.",
+    ...sourcePolicyLines,
+    ...regenerateLines,
     "Input JSON:",
     JSON.stringify(source)
   ].join("\n");
 };
 
 const parseAiJson = (content: string): ManualSection[] => {
-  const parsed = JSON.parse(content) as { sections?: ManualSection[] };
+  const normalized = content
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+  const parsed = JSON.parse(normalized) as { sections?: ManualSection[] };
   if (!Array.isArray(parsed.sections)) {
     throw new Error("AI response is missing sections.");
   }
   return parsed.sections;
 };
 
-const aiRewriteDraft = async (
-  session: RecordingSession,
-  draft: ManualDraft,
-  settings: ExtensionSettings
-): Promise<ManualDraft> => {
-  if (!settings.enableAiManualRewrite) {
-    return draft;
-  }
-  if (!settings.openAiApiKey.trim()) {
-    throw new Error("OpenAI API key is required when AI manual rewrite is enabled.");
-  }
+const getModel = (settings: ExtensionSettings): string =>
+  settings.aiModel.trim() || DEFAULT_MODELS[settings.aiProvider];
 
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
+const validateModelCompatibility = (provider: AiProvider, model: string): void => {
+  const normalized = model.toLowerCase();
+  if (provider === "openrouter" && normalized.includes("embed")) {
+    throw new Error(
+      "The selected OpenRouter model appears to be an embedding model. Choose a chat/instruct model for manual generation."
+    );
+  }
+};
+
+const getEndpoint = (settings: ExtensionSettings, model: string): string => {
+  const configured = settings.aiEndpoint.trim();
+  const fallback = DEFAULT_ENDPOINTS[settings.aiProvider];
+  const endpoint = configured || fallback;
+  if (!endpoint) {
+    throw new Error("AI endpoint is required for the selected provider.");
+  }
+  return endpoint.replace("{model}", encodeURIComponent(model));
+};
+
+const getCredential = (settings: ExtensionSettings): string => {
+  if (settings.aiAuthMode === "provider_login") {
+    if (!settings.aiAccessToken.trim()) {
+      throw new Error("Provider login token is missing. Sign in from Options.");
+    }
+    return settings.aiAccessToken.trim();
+  }
+  if (!settings.aiApiKey.trim()) {
+    throw new Error("API key is required when AI auth mode is API key.");
+  }
+  return settings.aiApiKey.trim();
+};
+
+const buildOpenAiCompatibleConfig = (
+  settings: ExtensionSettings,
+  model: string,
+  prompt: string,
+  temperature: number
+): RequestConfig => {
+  const credential = getCredential(settings);
+  const endpoint = getEndpoint(settings, model);
+  return {
+    endpoint,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${settings.openAiApiKey.trim()}`
+      Authorization: `Bearer ${credential}`
     },
-    body: JSON.stringify({
-      model: settings.openAiModel || "gpt-4o-mini",
-      temperature: 0.2,
+    body: {
+      model,
+      temperature,
       messages: [
         {
           role: "system",
@@ -252,24 +369,238 @@ const aiRewriteDraft = async (
         },
         {
           role: "user",
-          content: buildAiPrompt(session, draft)
+          content: prompt
         }
       ]
-    })
-  });
+    }
+  };
+};
 
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`OpenAI manual rewrite failed: ${response.status} ${body}`);
+const buildOpenRouterConfig = (
+  settings: ExtensionSettings,
+  model: string,
+  prompt: string,
+  temperature: number
+): RequestConfig => {
+  const config = buildOpenAiCompatibleConfig(settings, model, prompt, temperature);
+  const authValue = config.headers.Authorization;
+  return {
+    ...config,
+    headers: {
+      ...config.headers,
+      // OpenRouter expects bearer auth and also supports provider attribution headers.
+      Authorization: authValue,
+      authorization: authValue,
+      Authentication: authValue,
+      "HTTP-Referer": APP_REFERER,
+      "X-Title": APP_TITLE,
+      "X-OpenRouter-Title": APP_TITLE
+    }
+  };
+};
+
+const createOpenRouterHeaders = (settings: ExtensionSettings): Record<string, string> => {
+  const credential = getCredential(settings);
+  const authValue = `Bearer ${credential}`;
+  return {
+    Authorization: authValue,
+    authorization: authValue,
+    "HTTP-Referer": APP_REFERER,
+    "X-OpenRouter-Title": APP_TITLE
+  };
+};
+
+const buildAnthropicConfig = (
+  settings: ExtensionSettings,
+  model: string,
+  prompt: string,
+  temperature: number
+): RequestConfig => {
+  const credential = getCredential(settings);
+  const endpoint = getEndpoint(settings, model);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "anthropic-version": "2023-06-01"
+  };
+  if (settings.aiAuthMode === "provider_login") {
+    headers.Authorization = `Bearer ${credential}`;
+  } else {
+    headers["x-api-key"] = credential;
   }
 
+  return {
+    endpoint,
+    headers,
+    body: {
+      model,
+      max_tokens: 4000,
+      temperature,
+      system: "You are a D365 documentation specialist. Return strict JSON only. Never include markdown fences.",
+      messages: [{ role: "user", content: prompt }]
+    }
+  };
+};
+
+const buildGeminiConfig = (
+  settings: ExtensionSettings,
+  model: string,
+  prompt: string,
+  temperature: number
+): RequestConfig => {
+  const credential = getCredential(settings);
+  const endpoint = getEndpoint(settings, model);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json"
+  };
+  const useInteractions = endpoint.includes("/interactions");
+  if (settings.aiAuthMode === "provider_login") {
+    headers.Authorization = `Bearer ${credential}`;
+  } else {
+    headers["x-goog-api-key"] = credential;
+  }
+  return {
+    endpoint,
+    headers,
+    body: useInteractions
+      ? {
+          model,
+          system_instruction:
+            "You are a D365 documentation specialist. Return strict JSON only. Never include markdown fences.",
+          input: prompt,
+          generation_config: {
+            temperature
+          }
+        }
+      : {
+          contents: [
+            {
+              parts: [
+                {
+                  text:
+                    "You are a D365 documentation specialist. Return strict JSON only. Never include markdown fences.\n\n" +
+                    prompt
+                }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature
+          }
+        }
+  };
+};
+
+const cleanFence = (value: string): string =>
+  value
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+
+const extractJsonBlock = (value: string): string => {
+  const cleaned = cleanFence(value);
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  if (!match) {
+    return cleaned;
+  }
+  return match[0];
+};
+
+const normalizeProviderJsonOutput = (value: string): string => {
+  const candidate = extractJsonBlock(value);
+  JSON.parse(candidate);
+  return candidate;
+};
+
+const parseOpenAiLikeContent = (content: string): string => {
+  const normalized = normalizeProviderJsonOutput(content);
+  return normalized;
+};
+
+const parseAnthropicContent = (content: string): string => {
+  const normalized = normalizeProviderJsonOutput(content);
+  return normalized;
+};
+
+const parseGeminiContent = (content: string): string => {
+  const normalized = normalizeProviderJsonOutput(content);
+  return normalized;
+};
+
+const parseOpenAiResponse = async (response: Response): Promise<string> => {
   const json = (await response.json()) as OpenAiResponse;
   const content = json.choices?.[0]?.message?.content;
   if (!content) {
-    throw new Error("OpenAI manual rewrite returned an empty response.");
+    throw new Error("AI provider returned empty content.");
+  }
+  return parseOpenAiLikeContent(content);
+};
+
+const parseAnthropicResponse = async (response: Response): Promise<string> => {
+  const json = (await response.json()) as AnthropicResponse;
+  const content = json.content?.[0]?.text;
+  if (!content) {
+    throw new Error("Anthropic returned empty content.");
+  }
+  return parseAnthropicContent(content);
+};
+
+const parseGeminiResponse = async (response: Response): Promise<string> => {
+  const json = (await response.json()) as GeminiResponse;
+  const outputText = typeof json.output_text === "string" ? json.output_text : "";
+  const fallbackText =
+    json.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+  const content = outputText || fallbackText;
+  if (!content) {
+    throw new Error("Gemini returned empty content.");
+  }
+  return parseGeminiContent(content);
+};
+
+const readResponseContent = async (
+  provider: AiProvider,
+  response: Response
+): Promise<string> => {
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`AI provider request failed: ${response.status} ${body}`);
   }
 
+  if (provider === "anthropic") {
+    return parseAnthropicResponse(response);
+  }
+
+  if (provider === "google_gemini") {
+    return parseGeminiResponse(response);
+  }
+
+  return parseOpenAiResponse(response);
+};
+
+const aiRewriteDraft = async (
+  session: RecordingSession,
+  draft: ManualDraft,
+  settings: ExtensionSettings,
+  options: GenerateOptions
+): Promise<ManualDraft> => {
+  if (!settings.enableAiManualRewrite) {
+    return draft;
+  }
+
+  if (settings.enforceMicrosoftDocsOnly) {
+    const docsUrls = parseSourceUrls(settings.microsoftDocsSources);
+    if (docsUrls.length === 0) {
+      throw new Error(
+        "Microsoft Docs source policy is enabled but no source URLs are configured in Options."
+      );
+    }
+  }
+
+  const prompt = buildAiPrompt(session, draft, settings, options);
+  const content = await requestProviderText(settings, prompt, options);
   const sections = parseAiJson(content);
+
   const rewritten: ManualDraft = {
     ...draft,
     generatedAt: nowIso(),
@@ -280,20 +611,85 @@ const aiRewriteDraft = async (
   return rewritten;
 };
 
+const requestProviderText = async (
+  settings: ExtensionSettings,
+  prompt: string,
+  options: GenerateOptions
+): Promise<string> => {
+  const { config } = createRequestConfig(settings, prompt, options);
+  const response = await fetch(config.endpoint, {
+    method: "POST",
+    headers: config.headers,
+    body: JSON.stringify(config.body)
+  });
+  return readResponseContent(settings.aiProvider, response);
+};
+
+const createRequestConfig = (
+  settings: ExtensionSettings,
+  prompt: string,
+  options: GenerateOptions
+): { config: RequestConfig; model: string } => {
+  const model = getModel(settings);
+  validateModelCompatibility(settings.aiProvider, model);
+  if (settings.aiProvider === "openrouter") {
+    return { config: buildOpenRouterConfig(settings, model, prompt, options.temperature), model };
+  }
+  if (settings.aiProvider === "anthropic") {
+    return { config: buildAnthropicConfig(settings, model, prompt, options.temperature), model };
+  }
+  if (settings.aiProvider === "google_gemini") {
+    return { config: buildGeminiConfig(settings, model, prompt, options.temperature), model };
+  }
+  return { config: buildOpenAiCompatibleConfig(settings, model, prompt, options.temperature), model };
+};
+
 export const manualGeneratorService = {
+  getDefaultEndpoint(provider: AiProvider): string {
+    return DEFAULT_ENDPOINTS[provider];
+  },
+  getDefaultModel(provider: AiProvider): string {
+    return DEFAULT_MODELS[provider];
+  },
+  async testProviderConnection(settings: ExtensionSettings): Promise<string> {
+    if (!settings.enableAiManualRewrite) {
+      return "AI rewrite is disabled. Enable it to test provider connectivity.";
+    }
+    if (settings.aiProvider === "openrouter") {
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
+        method: "GET",
+        headers: createOpenRouterHeaders(settings)
+      });
+      if (!response.ok) {
+        const body = await response.text();
+        throw new Error(`OpenRouter connection failed: ${response.status} ${body}`);
+      }
+      return "OpenRouter connection validated.";
+    }
+    const pingPrompt = [
+      "Return exactly this JSON and nothing else:",
+      '{"status":"ok","message":"provider connection validated"}'
+    ].join("\n");
+    const content = await requestProviderText(settings, pingPrompt, { temperature: 0 });
+    const normalized = content.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/, "").trim();
+    const parsed = JSON.parse(normalized) as { status?: string; message?: string };
+    if (parsed.status !== "ok") {
+      throw new Error("Provider responded, but payload was not in expected format.");
+    }
+    return parsed.message || "Provider connection validated.";
+  },
   async generateDraft(session: RecordingSession, settings: ExtensionSettings): Promise<ManualDraft> {
     const templateDraft = buildTemplateDraft(session, settings.manualVerbosityMode);
     try {
-      const rewritten = await aiRewriteDraft(session, templateDraft, settings);
+      const rewritten = await aiRewriteDraft(session, templateDraft, settings, {
+        temperature: 0.2
+      });
       return rewritten;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return {
         ...templateDraft,
-        qualityIssues: [
-          ...templateDraft.qualityIssues,
-          `AI rewrite unavailable: ${reason}`
-        ]
+        qualityIssues: [...templateDraft.qualityIssues, `AI rewrite unavailable: ${reason}`]
       };
     }
   },
@@ -302,15 +698,23 @@ export const manualGeneratorService = {
     sectionId: string,
     settings: ExtensionSettings
   ): Promise<ManualDraft> {
-    const draft = await this.generateDraft(session, settings);
-    const selected = draft.sections.find((section) => section.id === sectionId);
-    if (!selected) {
-      throw new Error("Section was not found for regeneration.");
+    const templateDraft = buildTemplateDraft(session, settings.manualVerbosityMode);
+    const draft = await aiRewriteDraft(session, templateDraft, settings, {
+      temperature: 0.45,
+      regenerateSectionId: sectionId
+    });
+    const currentSections = session.manualDraft?.sections ?? draft.sections;
+    const currentIndex = currentSections.findIndex((section) => section.id === sectionId);
+    const selected =
+      draft.sections.find((section) => section.id === sectionId) ??
+      (currentIndex >= 0 ? draft.sections[currentIndex] : undefined);
+    if (!selected && draft.sections.length === 0) {
+      throw new Error("Regeneration returned no sections.");
     }
     const merged: ManualDraft = {
       ...draft,
-      sections: (session.manualDraft?.sections ?? draft.sections).map((section) =>
-        section.id === sectionId ? selected : section
+      sections: currentSections.map((section, index) =>
+        section.id === sectionId ? (selected ?? draft.sections[index] ?? section) : section
       )
     };
     merged.qualityIssues = manualQualityService.validateDraft(merged);

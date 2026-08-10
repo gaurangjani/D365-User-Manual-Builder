@@ -1,6 +1,22 @@
 import { useEffect, useState } from "react";
-import type { ExtensionSettings, ManualVerbosityMode } from "../models/types";
+import type { AiAuthMode, AiProvider, ExtensionSettings, ManualVerbosityMode } from "../models/types";
 import { storageService } from "../services/storageService";
+import { manualGeneratorService } from "../services/manualGeneratorService";
+import { runtimeSendMessage } from "../utils/browserUtils";
+
+type GenericResponse = { ok: boolean; error?: string; expiresAt?: string; message?: string };
+
+const providerLabels: Record<AiProvider, string> = {
+  openai: "OpenAI (ChatGPT API)",
+  anthropic: "Anthropic Claude",
+  openrouter: "OpenRouter",
+  google_gemini: "Google Gemini",
+  opencode: "Opencode",
+  microsoft_copilot: "Microsoft Copilot-compatible endpoint"
+};
+
+const supportsProviderLogin = (provider: AiProvider): boolean =>
+  provider === "google_gemini" || provider === "microsoft_copilot";
 
 export const OptionsApp = (): JSX.Element => {
   const currentYear = new Date().getFullYear();
@@ -13,10 +29,24 @@ export const OptionsApp = (): JSX.Element => {
     includeUrlInExport: true,
     manualVerbosityMode: "end_user",
     enableAiManualRewrite: false,
-    openAiApiKey: "",
-    openAiModel: "gpt-4o-mini"
+    aiProvider: "openai",
+    aiAuthMode: "api_key",
+    aiApiKey: "",
+    aiAccessToken: "",
+    aiAccessTokenExpiresAt: "",
+    aiModel: "gpt-4o-mini",
+    aiEndpoint: "https://api.openai.com/v1/chat/completions",
+    googleClientId: "",
+    googleScopes: "https://www.googleapis.com/auth/generative-language",
+    microsoftClientId: "",
+    microsoftTenantId: "common",
+    microsoftScopes: "https://graph.microsoft.com/User.Read openid profile offline_access",
+    enforceMicrosoftDocsOnly: false,
+    microsoftDocsSources: "https://learn.microsoft.com/dynamics365/"
   });
   const [savedMessage, setSavedMessage] = useState("");
+  const [error, setError] = useState("");
+  const [connectionMessage, setConnectionMessage] = useState("");
 
   useEffect(() => {
     storageService.getSettings().then(setSettings).catch(() => undefined);
@@ -25,11 +55,70 @@ export const OptionsApp = (): JSX.Element => {
   const save = async (): Promise<void> => {
     await storageService.saveSettings(settings);
     setSavedMessage("Saved.");
-    setTimeout(() => setSavedMessage(""), 1000);
+    setTimeout(() => setSavedMessage(""), 1200);
+  };
+
+  const setProvider = (provider: AiProvider): void => {
+    const nextEndpoint = manualGeneratorService.getDefaultEndpoint(provider);
+    const nextModel = manualGeneratorService.getDefaultModel(provider);
+    setSettings((previous) => ({
+      ...previous,
+      aiProvider: provider,
+      aiEndpoint: nextEndpoint,
+      aiModel: nextModel,
+      aiAuthMode:
+        previous.aiAuthMode === "provider_login" && !supportsProviderLogin(provider)
+          ? "api_key"
+          : previous.aiAuthMode
+    }));
+  };
+
+  const setAuthMode = (mode: AiAuthMode): void => {
+    setSettings((previous) => ({
+      ...previous,
+      aiAuthMode: mode
+    }));
+  };
+
+  const loginProvider = async (): Promise<void> => {
+    setError("");
+    await storageService.saveSettings(settings);
+    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGIN" });
+    if (!response.ok) {
+      setError(response.error ?? "Provider login failed.");
+      return;
+    }
+    const updated = await storageService.getSettings();
+    setSettings(updated);
+    setSavedMessage(response.expiresAt ? `Connected (expires ${new Date(response.expiresAt).toLocaleString()}).` : "Connected.");
+  };
+
+  const logoutProvider = async (): Promise<void> => {
+    setError("");
+    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGOUT" });
+    if (!response.ok) {
+      setError(response.error ?? "Provider logout failed.");
+      return;
+    }
+    const updated = await storageService.getSettings();
+    setSettings(updated);
+    setSavedMessage("Disconnected.");
+  };
+
+  const testProviderConnection = async (): Promise<void> => {
+    setError("");
+    setConnectionMessage("");
+    await storageService.saveSettings(settings);
+    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_TEST_PROVIDER_CONNECTION" });
+    if (!response.ok) {
+      setError(response.error ?? "Connection test failed.");
+      return;
+    }
+    setConnectionMessage(response.message ?? "Provider connection validated.");
   };
 
   return (
-    <div className="container" style={{ maxWidth: 760 }}>
+    <div className="container" style={{ maxWidth: 860 }}>
       <div className="card">
         <h2>D365 Manual Builder - Options</h2>
         <p className="muted">No telemetry upload. No credential capture. Local-first storage.</p>
@@ -95,22 +184,119 @@ export const OptionsApp = (): JSX.Element => {
           />
           <span>Enable AI rewrite for business-style manual sections</span>
         </label>
-        <label style={{ marginTop: 10, display: "block" }}>OpenAI model</label>
+        <label style={{ marginTop: 10, display: "block" }}>Provider</label>
+        <select value={settings.aiProvider} onChange={(e) => setProvider(e.target.value as AiProvider)}>
+          {(Object.keys(providerLabels) as AiProvider[]).map((provider) => (
+            <option value={provider} key={provider}>
+              {providerLabels[provider]}
+            </option>
+          ))}
+        </select>
+        <label style={{ marginTop: 10, display: "block" }}>Authentication</label>
+        <select
+          value={settings.aiAuthMode}
+          onChange={(e) => setAuthMode(e.target.value as AiAuthMode)}
+        >
+          <option value="api_key">API key</option>
+          <option value="provider_login" disabled={!supportsProviderLogin(settings.aiProvider)}>
+            Provider login {supportsProviderLogin(settings.aiProvider) ? "" : "(Google/Microsoft only)"}
+          </option>
+        </select>
+        <label style={{ marginTop: 10, display: "block" }}>Model</label>
         <input
-          value={settings.openAiModel}
-          onChange={(e) => setSettings({ ...settings, openAiModel: e.target.value })}
-          placeholder="gpt-4o-mini"
+          value={settings.aiModel}
+          onChange={(e) => setSettings({ ...settings, aiModel: e.target.value })}
+          placeholder="Model name"
         />
-        <label style={{ marginTop: 10, display: "block" }}>OpenAI API key</label>
+        <label style={{ marginTop: 10, display: "block" }}>Endpoint</label>
         <input
-          type="password"
-          value={settings.openAiApiKey}
-          onChange={(e) => setSettings({ ...settings, openAiApiKey: e.target.value })}
-          placeholder="sk-..."
+          value={settings.aiEndpoint}
+          onChange={(e) => setSettings({ ...settings, aiEndpoint: e.target.value })}
+          placeholder="Provider endpoint"
         />
-        <p className="muted" style={{ marginBottom: 0 }}>
-          API key stays in local extension storage and is used only when you trigger manual generation.
-        </p>
+        <label className="checkbox-row" style={{ marginTop: 10 }}>
+          <input
+            type="checkbox"
+            checked={settings.enforceMicrosoftDocsOnly}
+            onChange={(e) => setSettings({ ...settings, enforceMicrosoftDocsOnly: e.target.checked })}
+          />
+          <span>Restrict generated guidance to Microsoft Docs sources only</span>
+        </label>
+        <label style={{ marginTop: 10, display: "block" }}>Microsoft Docs source URLs</label>
+        <textarea
+          rows={3}
+          value={settings.microsoftDocsSources}
+          onChange={(e) => setSettings({ ...settings, microsoftDocsSources: e.target.value })}
+          placeholder="One or more learn.microsoft.com URLs, separated by commas or new lines"
+        />
+
+        {settings.aiAuthMode === "api_key" ? (
+          <>
+            <label style={{ marginTop: 10, display: "block" }}>API key</label>
+            <input
+              type="password"
+              value={settings.aiApiKey}
+              onChange={(e) => setSettings({ ...settings, aiApiKey: e.target.value })}
+              placeholder="Provider API key"
+            />
+          </>
+        ) : (
+          <>
+            {settings.aiProvider === "google_gemini" ? (
+              <>
+                <label style={{ marginTop: 10, display: "block" }}>Google OAuth Client ID</label>
+                <input
+                  value={settings.googleClientId}
+                  onChange={(e) => setSettings({ ...settings, googleClientId: e.target.value })}
+                  placeholder="Google OAuth client ID"
+                />
+                <label style={{ marginTop: 10, display: "block" }}>Google scopes</label>
+                <input
+                  value={settings.googleScopes}
+                  onChange={(e) => setSettings({ ...settings, googleScopes: e.target.value })}
+                  placeholder="Space-separated scopes"
+                />
+              </>
+            ) : null}
+            {settings.aiProvider === "microsoft_copilot" ? (
+              <>
+                <label style={{ marginTop: 10, display: "block" }}>Microsoft Client ID</label>
+                <input
+                  value={settings.microsoftClientId}
+                  onChange={(e) => setSettings({ ...settings, microsoftClientId: e.target.value })}
+                  placeholder="Microsoft app registration client ID"
+                />
+                <label style={{ marginTop: 10, display: "block" }}>Tenant ID (or common)</label>
+                <input
+                  value={settings.microsoftTenantId}
+                  onChange={(e) => setSettings({ ...settings, microsoftTenantId: e.target.value })}
+                  placeholder="common"
+                />
+                <label style={{ marginTop: 10, display: "block" }}>Microsoft scopes</label>
+                <input
+                  value={settings.microsoftScopes}
+                  onChange={(e) => setSettings({ ...settings, microsoftScopes: e.target.value })}
+                  placeholder="Space-separated scopes"
+                />
+              </>
+            ) : null}
+            <div className="row" style={{ marginTop: 10 }}>
+              <button onClick={loginProvider} disabled={!supportsProviderLogin(settings.aiProvider)}>
+                Sign in with provider
+              </button>
+              <button onClick={logoutProvider}>Sign out</button>
+            </div>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              {settings.aiAccessToken
+                ? `Connected. Token expiry: ${settings.aiAccessTokenExpiresAt || "unknown"}`
+                : "Not connected."}
+            </p>
+          </>
+        )}
+        <div className="row" style={{ marginTop: 10 }}>
+          <button onClick={testProviderConnection}>Test Provider Connection</button>
+        </div>
+        {connectionMessage ? <p className="muted">{connectionMessage}</p> : null}
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Export content options</h3>
@@ -148,6 +334,7 @@ export const OptionsApp = (): JSX.Element => {
         <span style={{ marginLeft: 8 }} className="muted">
           {savedMessage}
         </span>
+        {error ? <p className="danger">{error}</p> : null}
         <p className="page-footer" style={{ marginBottom: 0 }}>
           Crafted with D365 Manual Builder by{" "}
           <a href="https://d365finance.uk" target="_blank" rel="noreferrer">

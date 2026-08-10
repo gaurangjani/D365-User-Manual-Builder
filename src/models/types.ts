@@ -60,6 +60,14 @@ export interface Step {
 }
 
 export type ManualVerbosityMode = "end_user" | "trainer" | "auditor";
+export type AiProvider =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "google_gemini"
+  | "opencode"
+  | "microsoft_copilot";
+export type AiAuthMode = "api_key" | "provider_login";
 
 export interface ManualStep {
   id: string;
@@ -137,6 +145,20 @@ export interface ExtensionSettings {
   includeUrlInExport: boolean;
   manualVerbosityMode: ManualVerbosityMode;
   enableAiManualRewrite: boolean;
-  openAiApiKey: string;
-  openAiModel: string;
+  aiProvider: AiProvider;
+  aiAuthMode: AiAuthMode;
+  aiApiKey: string;
+  aiAccessToken: string;
+  aiAccessTokenExpiresAt: string;
+  aiModel: string;
+  aiEndpoint: string;
+  googleClientId: string;
+  googleScopes: string;
+  microsoftClientId: string;
+  microsoftTenantId: string;
+  microsoftScopes: string;
+  enforceMicrosoftDocsOnly: boolean;
+  microsoftDocsSources: string;
+  openAiApiKey?: string;
+  openAiModel?: string;
 }

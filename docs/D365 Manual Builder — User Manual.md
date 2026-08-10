@@ -9,6 +9,7 @@ It supports:
 - Auto-capture while recording.
 - Manual draft generation with section-level **Purpose**, **Why**, **Validation**, and step-level **Expected outcome**.
 - Optional AI rewrite for business-style language.
+- Configurable AI providers: OpenAI, Anthropic, OpenRouter, Google Gemini, Opencode, and Microsoft Copilot-compatible endpoints.
 - Review/edit of generated manual sections.
 - Screenshot redaction and shape annotation.
 - Export to Markdown, HTML, Word (DOCX), and PDF.
@@ -102,8 +103,10 @@ In **Options**, configure:
   - Auditor
 - Optional AI rewrite:
   - Enable/disable
-  - Model
-  - API key
+  - Provider
+  - Model + endpoint
+  - Authentication mode (API key or provider login where supported)
+  - Google/Microsoft provider-login settings
 - Export metadata toggles:
   - Include Element
   - Include Role

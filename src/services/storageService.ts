@@ -13,8 +13,20 @@ const defaultSettings: ExtensionSettings = {
   includeUrlInExport: true,
   manualVerbosityMode: "end_user",
   enableAiManualRewrite: false,
-  openAiApiKey: "",
-  openAiModel: "gpt-4o-mini"
+  aiProvider: "openai",
+  aiAuthMode: "api_key",
+  aiApiKey: "",
+  aiAccessToken: "",
+  aiAccessTokenExpiresAt: "",
+  aiModel: "gpt-4o-mini",
+  aiEndpoint: "https://api.openai.com/v1/chat/completions",
+  googleClientId: "",
+  googleScopes: "https://www.googleapis.com/auth/generative-language",
+  microsoftClientId: "",
+  microsoftTenantId: "common",
+  microsoftScopes: "https://graph.microsoft.com/User.Read openid profile offline_access",
+  enforceMicrosoftDocsOnly: false,
+  microsoftDocsSources: "https://learn.microsoft.com/dynamics365/"
 };
 
 const getStorage = <T>(key: string, fallback: T): Promise<T> =>
@@ -104,9 +116,41 @@ export const storageService = {
   },
   async getSettings(): Promise<ExtensionSettings> {
     const stored = await getStorage<Partial<ExtensionSettings>>(SETTINGS_KEY, {});
+    const legacyOpenAiApiKey = typeof stored.openAiApiKey === "string" ? stored.openAiApiKey : "";
+    const legacyOpenAiModel = typeof stored.openAiModel === "string" ? stored.openAiModel : "";
+    const aiApiKey = typeof stored.aiApiKey === "string" ? stored.aiApiKey : legacyOpenAiApiKey;
+    const aiModel = typeof stored.aiModel === "string" ? stored.aiModel : legacyOpenAiModel;
     return {
       ...defaultSettings,
-      ...stored
+      ...stored,
+      aiApiKey,
+      aiModel: aiModel || defaultSettings.aiModel,
+      aiAccessToken: typeof stored.aiAccessToken === "string" ? stored.aiAccessToken : "",
+      aiAccessTokenExpiresAt:
+        typeof stored.aiAccessTokenExpiresAt === "string" ? stored.aiAccessTokenExpiresAt : "",
+      aiEndpoint:
+        typeof stored.aiEndpoint === "string" && stored.aiEndpoint.trim().length > 0
+          ? stored.aiEndpoint
+          : defaultSettings.aiEndpoint,
+      googleClientId: typeof stored.googleClientId === "string" ? stored.googleClientId : "",
+      googleScopes:
+        typeof stored.googleScopes === "string" && stored.googleScopes.trim().length > 0
+          ? stored.googleScopes
+          : defaultSettings.googleScopes,
+      microsoftClientId: typeof stored.microsoftClientId === "string" ? stored.microsoftClientId : "",
+      microsoftTenantId:
+        typeof stored.microsoftTenantId === "string" && stored.microsoftTenantId.trim().length > 0
+          ? stored.microsoftTenantId
+          : defaultSettings.microsoftTenantId,
+      microsoftScopes:
+        typeof stored.microsoftScopes === "string" && stored.microsoftScopes.trim().length > 0
+          ? stored.microsoftScopes
+          : defaultSettings.microsoftScopes,
+      enforceMicrosoftDocsOnly: Boolean(stored.enforceMicrosoftDocsOnly),
+      microsoftDocsSources:
+        typeof stored.microsoftDocsSources === "string" && stored.microsoftDocsSources.trim().length > 0
+          ? stored.microsoftDocsSources
+          : defaultSettings.microsoftDocsSources
     };
   },
   async saveSettings(settings: ExtensionSettings): Promise<void> {
