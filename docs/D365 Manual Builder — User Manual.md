@@ -2,12 +2,14 @@
 
 ## 1. Purpose
 
-D365 Manual Builder helps you record process steps in Dynamics 365 and convert them into user manuals with screenshots.
+D365 Manual Builder helps you record process activity in Dynamics 365 and convert it into structured, business-facing user manuals.
 
 It supports:
 
 - Auto-capture while recording.
-- Review/edit of captured steps.
+- Manual draft generation with section-level **Purpose**, **Why**, **Validation**, and step-level **Expected outcome**.
+- Optional AI rewrite for business-style language.
+- Review/edit of generated manual sections.
 - Screenshot redaction and shape annotation.
 - Export to Markdown, HTML, Word (DOCX), and PDF.
 
@@ -41,18 +43,28 @@ Use any of these entry points:
 
 During recording, steps are auto-captured from supported interactions.
 
-## 4. Review and refine steps
+## 4. Generate a manual draft
 
-Open **Review Steps** from popup/side panel.
+After recording, use one of these:
 
-For each step you can:
+- Click **Generate Manual Draft** in the popup, or
+- Open **Review** and click **Generate Manual Draft** there.
 
-- Edit **Title**
-- Edit **Instruction**
-- Add **Notes**
-- Remove unwanted steps
+The generated draft is section-based and designed for end-user documentation rather than automation scripts.
 
-## 5. Screenshot editing in Review
+## 5. Review and refine the manual
+
+Open **Review Manual** from popup/side panel.
+
+You can edit:
+
+- Section fields: **Title**, **Purpose**, **Why**, **Validation**
+- Step fields: **Instruction**, **Why it matters**, **Notes**
+- Individual section regeneration using **Regenerate Section**
+
+Quality issues are surfaced when required fields are missing or wording looks script-like.
+
+## 6. Screenshot editing in Review
 
 Each step screenshot supports:
 
@@ -66,7 +78,7 @@ Each step screenshot supports:
 - **Clear Redactions**
 - **Clear Shapes**
 
-## 6. Export manuals
+## 7. Export manuals
 
 Export is available from Review (and popup when session has steps):
 
@@ -77,13 +89,21 @@ Export is available from Review (and popup when session has steps):
 
 Export branding includes the clickable `d365finance.uk` link.
 
-## 7. Options and output controls
+## 8. Options and output controls
 
 In **Options**, configure:
 
 - Assisted auto-capture
 - Recording badge visibility
 - Auto-suggested instruction text
+- Manual verbosity mode:
+  - End-user
+  - Trainer
+  - Auditor
+- Optional AI rewrite:
+  - Enable/disable
+  - Model
+  - API key
 - Export metadata toggles:
   - Include Element
   - Include Role
@@ -91,18 +111,19 @@ In **Options**, configure:
 
 If a toggle is disabled, that metadata is not included in export output.
 
-## 8. Security and privacy
+## 9. Security and privacy
 
 - Local-first storage (no default external upload).
 - No credential/token/cookie capture.
 - Redact sensitive data before sharing exports.
+- Optional AI rewrite is disabled by default and only runs when explicitly enabled.
 
 See:
 
 - [`PRIVACY.md`](PRIVACY.md)
 - [`SECURITY.md`](SECURITY.md)
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 ### Notes not saving or quota errors
 
@@ -116,10 +137,10 @@ See:
 - Reload extension in `chrome://extensions`
 - Reopen popup/review tab
 
-## 10. Best practices
+## 11. Best practices
 
 - Record one business process per session.
-- Keep step titles action-oriented.
-- Use notes for context and business rules.
+- Keep section purpose and why text business-oriented.
+- Use notes for context, constraints, and exceptions.
 - Redact sensitive values before exporting.
-- Review all steps before distribution.
+- Review all sections before distribution.

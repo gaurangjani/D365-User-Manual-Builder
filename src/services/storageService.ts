@@ -10,7 +10,11 @@ const defaultSettings: ExtensionSettings = {
   autoSuggestInstruction: true,
   includeElementInExport: true,
   includeRoleInExport: true,
-  includeUrlInExport: true
+  includeUrlInExport: true,
+  manualVerbosityMode: "end_user",
+  enableAiManualRewrite: false,
+  openAiApiKey: "",
+  openAiModel: "gpt-4o-mini"
 };
 
 const getStorage = <T>(key: string, fallback: T): Promise<T> =>
@@ -68,6 +72,7 @@ const normalizeSessions = (sessions: RecordingSession[]): { sessions: RecordingS
 
     return {
       ...session,
+      manualDraft: session.manualDraft,
       steps
     };
   });

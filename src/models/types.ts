@@ -59,6 +59,43 @@ export interface Step {
   userEdited: boolean;
 }
 
+export type ManualVerbosityMode = "end_user" | "trainer" | "auditor";
+
+export interface ManualStep {
+  id: string;
+  stepNumber: number;
+  title: string;
+  purpose: string;
+  instruction: string;
+  expectedOutcome: string;
+  whyItMatters: string;
+  notes: string;
+  warnings: string[];
+  sourceStepIds: string[];
+}
+
+export interface ManualSection {
+  id: string;
+  title: string;
+  summary: string;
+  purpose: string;
+  why: string;
+  prerequisites: string[];
+  validation: string;
+  notes: string[];
+  troubleshooting: string[];
+  steps: ManualStep[];
+}
+
+export interface ManualDraft {
+  version: number;
+  generatedAt: string;
+  generatedWith: "template" | "ai";
+  verbosityMode: ManualVerbosityMode;
+  qualityIssues: string[];
+  sections: ManualSection[];
+}
+
 export interface ExportRecord {
   id: string;
   format: "markdown" | "html" | "docx" | "pdf";
@@ -76,6 +113,7 @@ export interface RecordingSession {
   updatedAt: string;
   status: SessionStatus;
   steps: Step[];
+  manualDraft?: ManualDraft;
   exportHistory: ExportRecord[];
 }
 
@@ -97,4 +135,8 @@ export interface ExtensionSettings {
   includeElementInExport: boolean;
   includeRoleInExport: boolean;
   includeUrlInExport: boolean;
+  manualVerbosityMode: ManualVerbosityMode;
+  enableAiManualRewrite: boolean;
+  openAiApiKey: string;
+  openAiModel: string;
 }

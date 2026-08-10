@@ -3,6 +3,8 @@ import { exportSessionToDocxBlob } from "../services/exportDocxService";
 import { exportSessionToHtml } from "../services/exportHtmlService";
 import { exportSessionToMarkdown } from "../services/exportMarkdownService";
 import { exportSessionToPdfBlob } from "../services/exportPdfService";
+import { manualGeneratorService } from "../services/manualGeneratorService";
+import { manualQualityService } from "../services/manualQualityService";
 import { recordingService } from "../services/recordingService";
 import { screenshotService } from "../services/screenshotService";
 import { storageService } from "../services/storageService";
@@ -11,6 +13,7 @@ import { nowIso } from "../utils/dateUtils";
 import type {
   CaptureContext,
   ExtensionSettings,
+  ManualDraft,
   RecordingSession,
   Step,
   SystemType
@@ -41,6 +44,26 @@ type Message =
         originalScreenshotDataUrl?: string;
         redactionRegions?: Step["redactionRegions"];
         annotations?: Step["annotations"];
+      };
+    }
+  | {
+      type: "UPDATE_MANUAL_DRAFT";
+      payload: {
+        sessionId: string;
+        manualDraft: ManualDraft;
+      };
+    }
+  | {
+      type: "GENERATE_MANUAL_DRAFT";
+      payload: {
+        sessionId: string;
+      };
+    }
+  | {
+      type: "REGENERATE_MANUAL_SECTION";
+      payload: {
+        sessionId: string;
+        sectionId: string;
       };
     }
   | {
@@ -172,6 +195,15 @@ const getExportOptionsFromSettings = (settings: ExtensionSettings): ExportOption
   includeElement: settings.includeElementInExport ?? true,
   includeRole: settings.includeRoleInExport ?? true,
   includeUrl: settings.includeUrlInExport ?? true
+});
+
+const upsertManualDraft = (session: RecordingSession, manualDraft: ManualDraft): RecordingSession => ({
+  ...session,
+  manualDraft: {
+    ...manualDraft,
+    qualityIssues: manualQualityService.validateDraft(manualDraft)
+  },
+  updatedAt: nowIso()
 });
 
 const buildStep = (
@@ -333,7 +365,10 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     if (message.type === "STOP_RECORDING") {
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
-      const updated = recordingService.setStatus(session, "completed");
+      const completed = recordingService.setStatus(session, "completed");
+      const settings = await storageService.getSettings();
+      const draft = await manualGeneratorService.generateDraft(completed, settings);
+      const updated = upsertManualDraft(completed, draft);
       await persistSessionUpdate(sessions, updated);
       await notifyContentScriptRecordingState(false);
       sendResponse({ ok: true, session: updated });
@@ -381,6 +416,41 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       return;
     }
 
+    if (message.type === "UPDATE_MANUAL_DRAFT") {
+      const sessions = await storageService.getSessions();
+      const session = getSessionById(sessions, message.payload.sessionId);
+      const updated = upsertManualDraft(session, message.payload.manualDraft);
+      await persistSessionUpdate(sessions, updated);
+      sendResponse({ ok: true, session: updated });
+      return;
+    }
+
+    if (message.type === "GENERATE_MANUAL_DRAFT") {
+      const sessions = await storageService.getSessions();
+      const session = getSessionById(sessions, message.payload.sessionId);
+      const settings = await storageService.getSettings();
+      const draft = await manualGeneratorService.generateDraft(session, settings);
+      const updated = upsertManualDraft(session, draft);
+      await persistSessionUpdate(sessions, updated);
+      sendResponse({ ok: true, session: updated });
+      return;
+    }
+
+    if (message.type === "REGENERATE_MANUAL_SECTION") {
+      const sessions = await storageService.getSessions();
+      const session = getSessionById(sessions, message.payload.sessionId);
+      const settings = await storageService.getSettings();
+      const draft = await manualGeneratorService.regenerateSection(
+        session,
+        message.payload.sectionId,
+        settings
+      );
+      const updated = upsertManualDraft(session, draft);
+      await persistSessionUpdate(sessions, updated);
+      sendResponse({ ok: true, session: updated });
+      return;
+    }
+
     if (message.type === "DELETE_STEP") {
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
@@ -394,10 +464,13 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const markdown = exportSessionToMarkdown(session, getExportOptionsFromSettings(settings));
+      const draftSession = session.manualDraft
+        ? session
+        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const markdown = exportSessionToMarkdown(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.md`;
       await downloadText(filename, markdown, "text/markdown;charset=utf-8");
-      const updated = withExportHistory(session, "markdown", filename);
+      const updated = withExportHistory(draftSession, "markdown", filename);
       await persistSessionUpdate(sessions, updated);
       sendResponse({ ok: true, session: updated });
       return;
@@ -407,10 +480,13 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const html = exportSessionToHtml(session, getExportOptionsFromSettings(settings));
+      const draftSession = session.manualDraft
+        ? session
+        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const html = exportSessionToHtml(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.html`;
       await downloadText(filename, html, "text/html;charset=utf-8");
-      const updated = withExportHistory(session, "html", filename);
+      const updated = withExportHistory(draftSession, "html", filename);
       await persistSessionUpdate(sessions, updated);
       sendResponse({ ok: true, session: updated });
       return;
@@ -420,10 +496,13 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const blob = await exportSessionToDocxBlob(session, getExportOptionsFromSettings(settings));
+      const draftSession = session.manualDraft
+        ? session
+        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const blob = await exportSessionToDocxBlob(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.docx`;
       await downloadBlob(filename, blob);
-      const updated = withExportHistory(session, "docx", filename);
+      const updated = withExportHistory(draftSession, "docx", filename);
       await persistSessionUpdate(sessions, updated);
       sendResponse({ ok: true, session: updated });
       return;
@@ -433,10 +512,13 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
-      const blob = await exportSessionToPdfBlob(session, getExportOptionsFromSettings(settings));
+      const draftSession = session.manualDraft
+        ? session
+        : upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+      const blob = await exportSessionToPdfBlob(draftSession, getExportOptionsFromSettings(settings));
       const filename = `${session.title || "d365-manual"}.pdf`;
       await downloadBlob(filename, blob);
-      const updated = withExportHistory(session, "pdf", filename);
+      const updated = withExportHistory(draftSession, "pdf", filename);
       await persistSessionUpdate(sessions, updated);
       sendResponse({ ok: true, session: updated });
       return;

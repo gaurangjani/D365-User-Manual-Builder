@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ExtensionSettings } from "../models/types";
+import type { ExtensionSettings, ManualVerbosityMode } from "../models/types";
 import { storageService } from "../services/storageService";
 
 export const OptionsApp = (): JSX.Element => {
@@ -10,7 +10,11 @@ export const OptionsApp = (): JSX.Element => {
     autoSuggestInstruction: true,
     includeElementInExport: true,
     includeRoleInExport: true,
-    includeUrlInExport: true
+    includeUrlInExport: true,
+    manualVerbosityMode: "end_user",
+    enableAiManualRewrite: false,
+    openAiApiKey: "",
+    openAiModel: "gpt-4o-mini"
   });
   const [savedMessage, setSavedMessage] = useState("");
 
@@ -61,6 +65,52 @@ export const OptionsApp = (): JSX.Element => {
           />
           <span>Auto-suggest instruction text on capture</span>
         </label>
+      </div>
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Manual generation mode</h3>
+        <label>Verbosity mode</label>
+        <select
+          value={settings.manualVerbosityMode}
+          onChange={(e) =>
+            setSettings({
+              ...settings,
+              manualVerbosityMode: e.target.value as ManualVerbosityMode
+            })
+          }
+        >
+          <option value="end_user">End-user</option>
+          <option value="trainer">Trainer</option>
+          <option value="auditor">Auditor (trace-oriented)</option>
+        </select>
+      </div>
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>AI manual rewrite (optional)</h3>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={settings.enableAiManualRewrite}
+            onChange={(e) =>
+              setSettings({ ...settings, enableAiManualRewrite: e.target.checked })
+            }
+          />
+          <span>Enable AI rewrite for business-style manual sections</span>
+        </label>
+        <label style={{ marginTop: 10, display: "block" }}>OpenAI model</label>
+        <input
+          value={settings.openAiModel}
+          onChange={(e) => setSettings({ ...settings, openAiModel: e.target.value })}
+          placeholder="gpt-4o-mini"
+        />
+        <label style={{ marginTop: 10, display: "block" }}>OpenAI API key</label>
+        <input
+          type="password"
+          value={settings.openAiApiKey}
+          onChange={(e) => setSettings({ ...settings, openAiApiKey: e.target.value })}
+          placeholder="sk-..."
+        />
+        <p className="muted" style={{ marginBottom: 0 }}>
+          API key stays in local extension storage and is used only when you trigger manual generation.
+        </p>
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Export content options</h3>

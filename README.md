@@ -13,14 +13,16 @@ This scaffold implements the core product architecture and **Phases 1-4 baseline
 5. D365-safe DOM detection (page title, form/header hints, element metadata).
 6. Sensitive-field warning hints and screenshot redaction workflow.
 7. Local storage using `chrome.storage.local`.
-8. Markdown, HTML, Word (DOCX), and PDF export with download.
-9. Export-field toggles (Element, Role, URL) configurable in Options.
+8. AI-assisted manual draft generation with section-level Purpose, Why, Expected Outcome, Notes, and Validation.
+9. Markdown, HTML, Word (DOCX), and PDF export with download.
+10. Export-field toggles (Element, Role, URL) configurable in Options.
 
 ## Security and privacy defaults
 
 - No silent monitoring: capture is user-initiated.
 - No credential collection: no passwords, cookies, tokens, localStorage/sessionStorage extraction.
 - No external uploads by default.
+- Optional OpenAI rewrite is user-triggered and disabled by default.
 - Local-first data storage.
 - Visible in-page recording indicator while recording.
 - Review-and-edit before export.
@@ -98,7 +100,7 @@ npm run lint
 3. Start recording.
 4. Execute business actions in D365.
 5. Steps are auto-captured while recording.
-6. Open **Review Steps** to edit text, remove unwanted steps, and redact screenshots.
+6. Open **Review** to generate/edit the manual draft sections, remove unwanted steps, and redact screenshots.
 7. Export directly from popup or review page as Markdown, HTML, Word, or PDF.
 
 ## Export options

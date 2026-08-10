@@ -17,6 +17,59 @@ export const exportSessionToMarkdown = (
   options: ExportOptions = defaultOptions
 ): string => {
   const header = buildManualHeader(session);
+
+  if (session.manualDraft?.sections?.length) {
+    const sections = session.manualDraft.sections
+      .map((section) => {
+        const sectionSteps = section.steps
+          .map((step) => {
+            const warnings =
+              step.warnings.length > 0
+                ? `\n> ⚠️ ${step.warnings.map((warning) => escapeMarkdown(warning)).join("; ")}`
+                : "";
+            return [
+              `### Step ${step.stepNumber}: ${escapeMarkdown(step.title)}`,
+              "",
+              `- **Purpose:** ${escapeMarkdown(step.purpose)}`,
+              `- **Instruction:** ${escapeMarkdown(step.instruction)}`,
+              `- **Expected outcome:** ${escapeMarkdown(step.expectedOutcome)}`,
+              `- **Why it matters:** ${escapeMarkdown(step.whyItMatters)}`,
+              options.includeNotes ? `- **Notes:** ${escapeMarkdown(step.notes)}` : "",
+              warnings,
+              ""
+            ]
+              .filter(Boolean)
+              .join("\n");
+          })
+          .join("\n");
+
+        return [
+          `## ${escapeMarkdown(section.title)}`,
+          "",
+          `- **Purpose:** ${escapeMarkdown(section.purpose)}`,
+          `- **Why:** ${escapeMarkdown(section.why)}`,
+          `- **Summary:** ${escapeMarkdown(section.summary)}`,
+          `- **Prerequisites:** ${section.prerequisites.map((item) => escapeMarkdown(item)).join("; ") || "-"}`,
+          `- **Validation:** ${escapeMarkdown(section.validation)}`,
+          options.includeNotes && section.notes.length > 0
+            ? `- **Section notes:** ${section.notes.map((item) => escapeMarkdown(item)).join("; ")}`
+            : "",
+          section.troubleshooting.length > 0
+            ? `- **Troubleshooting:** ${section.troubleshooting
+                .map((item) => escapeMarkdown(item))
+                .join("; ")}`
+            : "",
+          "",
+          sectionSteps
+        ]
+          .filter(Boolean)
+          .join("\n");
+      })
+      .join("\n");
+
+    return `${header}\n${sections}`.trim();
+  }
+
   const steps = session.steps
     .map((step) => {
       const warnings =

@@ -21,6 +21,83 @@ export const exportSessionToHtml = (
   session: RecordingSession,
   options: ExportOptions = defaultOptions
 ): string => {
+  if (session.manualDraft?.sections?.length) {
+    const sectionRows = session.manualDraft.sections
+      .map((section) => {
+        const stepRows = section.steps
+          .map((step) => {
+            const warnings =
+              step.warnings.length > 0
+                ? `<p><strong>Warnings:</strong> ${escapeHtml(step.warnings.join("; "))}</p>`
+                : "";
+            const notes = options.includeNotes
+              ? `<p><strong>Notes:</strong> ${escapeHtml(step.notes)}</p>`
+              : "";
+            return `<article class="step-card">
+  <h3>Step ${step.stepNumber}: ${escapeHtml(step.title)}</h3>
+  <p><strong>Purpose:</strong> ${escapeHtml(step.purpose)}</p>
+  <p><strong>Instruction:</strong> ${escapeHtml(step.instruction)}</p>
+  <p><strong>Expected outcome:</strong> ${escapeHtml(step.expectedOutcome)}</p>
+  <p><strong>Why it matters:</strong> ${escapeHtml(step.whyItMatters)}</p>
+  ${notes}
+  ${warnings}
+</article>`;
+          })
+          .join("\n");
+
+        return `<section class="step-card">
+  <h2>${escapeHtml(section.title)}</h2>
+  <p><strong>Purpose:</strong> ${escapeHtml(section.purpose)}</p>
+  <p><strong>Why:</strong> ${escapeHtml(section.why)}</p>
+  <p><strong>Summary:</strong> ${escapeHtml(section.summary)}</p>
+  <p><strong>Prerequisites:</strong> ${escapeHtml(section.prerequisites.join("; ") || "-")}</p>
+  <p><strong>Validation:</strong> ${escapeHtml(section.validation)}</p>
+  ${
+    options.includeNotes && section.notes.length > 0
+      ? `<p><strong>Section notes:</strong> ${escapeHtml(section.notes.join("; "))}</p>`
+      : ""
+  }
+  ${
+    section.troubleshooting.length > 0
+      ? `<p><strong>Troubleshooting:</strong> ${escapeHtml(section.troubleshooting.join("; "))}</p>`
+      : ""
+  }
+  ${stepRows}
+</section>`;
+      })
+      .join("\n");
+
+    return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${escapeHtml(session.title || "D365 Manual")}</title>
+    <style>
+      body { margin: 0; background: #f5f8ff; color: #1f2937; font-family: "Segoe UI", Arial, sans-serif; line-height: 1.6; }
+      .page { max-width: 1040px; margin: 28px auto; padding: 0 18px 72px; }
+      .hero, .step-card { background: #fff; border: 1px solid #d1d5db; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+      h1 { margin-top: 0; }
+      .export-footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; text-align: center; font-size: 12px; color: #4b5563; background: rgba(255, 255, 255, 0.92); border-top: 1px solid #d1d5db; }
+      a { color: #1d4ed8; }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <h1>${escapeHtml(session.title || "D365 Process Manual")}</h1>
+        <p><strong>Process:</strong> ${escapeHtml(session.processName || "-")}</p>
+        <p><strong>System:</strong> ${escapeHtml(session.systemType)}</p>
+        <p><strong>Environment:</strong> ${escapeHtml(session.environmentName || "-")}</p>
+      </section>
+      ${sectionRows}
+    </main>
+    <footer class="export-footer">
+      Crafted with D365 Manual Builder by <a href="https://d365finance.uk">d365finance.uk</a>
+    </footer>
+  </body>
+</html>`;
+  }
+
   const stepRows = session.steps
     .map((step) => {
       const imageHtml = options.includeScreenshots && step.screenshotDataUrl

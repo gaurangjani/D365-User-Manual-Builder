@@ -6,6 +6,7 @@ interface SessionControlsProps {
   onPause: () => Promise<void>;
   onResume: () => Promise<void>;
   onStop: () => Promise<void>;
+  onGenerateManual: () => Promise<void>;
   onExportMarkdown: () => Promise<void>;
   onExportHtml: () => Promise<void>;
   onExportDocx: () => Promise<void>;
@@ -20,6 +21,7 @@ export const SessionControls = ({
   onPause,
   onResume,
   onStop,
+  onGenerateManual,
   onExportMarkdown,
   onExportHtml,
   onExportDocx,
@@ -37,7 +39,7 @@ export const SessionControls = ({
         {session.systemType} | {session.environmentName || "No environment"} | {session.status}
       </p>
       <p className="muted">{session.steps.length} captured step(s)</p>
-      <p className="muted">Assisted auto-capture runs while recording.</p>
+      <p className="muted">AI-generated manual sections are built from captured steps.</p>
       <div className="row">
         <button onClick={onStart} disabled={isRecording}>
           Start Recording
@@ -51,8 +53,11 @@ export const SessionControls = ({
         <button onClick={onStop} disabled={!isRecording && !isPaused}>
           Stop
         </button>
+        <button onClick={onGenerateManual} disabled={session.steps.length === 0}>
+          Generate Manual Draft
+        </button>
         <button onClick={onOpenReview} disabled={session.steps.length === 0}>
-          Review Steps
+          Review Manual
         </button>
         <button onClick={onExportMarkdown} disabled={session.steps.length === 0}>
           Export Markdown

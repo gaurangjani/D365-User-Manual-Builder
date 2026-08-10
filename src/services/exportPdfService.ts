@@ -51,59 +51,101 @@ export const exportSessionToPdfBlob = async (
   y = addWrappedText(doc, `System: ${session.systemType}`, y);
   y = addWrappedText(doc, `Environment: ${session.environmentName || "-"}`, y + 2);
 
-  for (const step of session.steps) {
-    if (y > 250) {
-      doc.addPage();
-      y = 16;
-    }
+  if (session.manualDraft?.sections?.length) {
+    for (const section of session.manualDraft.sections) {
+      if (y > 250) {
+        doc.addPage();
+        y = 16;
+      }
 
-    doc.setFontSize(12);
-    y = addWrappedText(doc, `Step ${step.stepNumber}: ${step.title}`, y + 4);
+      doc.setFontSize(13);
+      y = addWrappedText(doc, section.title, y + 4);
+      doc.setFontSize(10);
+      y = addWrappedText(doc, `Purpose: ${section.purpose}`, y);
+      y = addWrappedText(doc, `Why: ${section.why}`, y);
+      y = addWrappedText(doc, `Summary: ${section.summary}`, y);
+      y = addWrappedText(doc, `Prerequisites: ${section.prerequisites.join("; ") || "-"}`, y);
+      y = addWrappedText(doc, `Validation: ${section.validation}`, y);
+      if (options.includeNotes && section.notes.length > 0) {
+        y = addWrappedText(doc, `Section notes: ${section.notes.join("; ")}`, y);
+      }
 
-    doc.setFontSize(10);
-    y = addWrappedText(doc, step.instruction, y + 1);
-    if (options.includeElement || options.includeRole) {
-      const elementParts = [
-        options.includeElement ? `Element: ${step.detectedElementLabel || "-"}` : "",
-        options.includeRole ? `Role: ${step.detectedElementRole || "-"}` : ""
-      ].filter(Boolean);
-      y = addWrappedText(doc, elementParts.join(" | "), y);
-    }
-    if (options.includeUrl) {
-      y = addWrappedText(doc, `URL: ${step.sanitisedUrl || "-"}`, y);
-    }
-    if (options.includeNotes && step.notes.trim()) {
-      y = addWrappedText(doc, `Notes: ${step.notes}`, y);
-    }
-
-    if (options.includeScreenshots && step.screenshotDataUrl?.startsWith("data:image") && y < 240) {
-      try {
-        const props = doc.getImageProperties(step.screenshotDataUrl);
-        const ratio = props.width > 0 ? props.height / props.width : 0.5625;
-        const targetWidth = contentWidth;
-        const targetHeight = Math.min(120, Math.max(50, targetWidth * ratio));
-
-        if (y + targetHeight + 4 > 285) {
+      for (const step of section.steps) {
+        if (y > 250) {
           doc.addPage();
           y = 16;
         }
+        doc.setFontSize(11);
+        y = addWrappedText(doc, `Step ${step.stepNumber}: ${step.title}`, y + 3);
+        doc.setFontSize(10);
+        y = addWrappedText(doc, `Purpose: ${step.purpose}`, y);
+        y = addWrappedText(doc, `Instruction: ${step.instruction}`, y);
+        y = addWrappedText(doc, `Expected outcome: ${step.expectedOutcome}`, y);
+        y = addWrappedText(doc, `Why it matters: ${step.whyItMatters}`, y);
+        if (options.includeNotes) {
+          y = addWrappedText(doc, `Notes: ${step.notes}`, y);
+        }
+        if (step.warnings.length > 0) {
+          y = addWrappedText(doc, `Warnings: ${step.warnings.join("; ")}`, y);
+        }
+        y += 2;
+      }
+    }
+  } else {
+    for (const step of session.steps) {
+      if (y > 250) {
+        doc.addPage();
+        y = 16;
+      }
 
-        doc.addImage(
-          step.screenshotDataUrl,
-          "PNG",
-          margin,
-          y + 2,
-          targetWidth,
-          targetHeight,
-          undefined,
-          "FAST"
-        );
-        y += targetHeight + 6;
-      } catch {
+      doc.setFontSize(12);
+      y = addWrappedText(doc, `Step ${step.stepNumber}: ${step.title}`, y + 4);
+
+      doc.setFontSize(10);
+      y = addWrappedText(doc, step.instruction, y + 1);
+      if (options.includeElement || options.includeRole) {
+        const elementParts = [
+          options.includeElement ? `Element: ${step.detectedElementLabel || "-"}` : "",
+          options.includeRole ? `Role: ${step.detectedElementRole || "-"}` : ""
+        ].filter(Boolean);
+        y = addWrappedText(doc, elementParts.join(" | "), y);
+      }
+      if (options.includeUrl) {
+        y = addWrappedText(doc, `URL: ${step.sanitisedUrl || "-"}`, y);
+      }
+      if (options.includeNotes && step.notes.trim()) {
+        y = addWrappedText(doc, `Notes: ${step.notes}`, y);
+      }
+
+      if (options.includeScreenshots && step.screenshotDataUrl?.startsWith("data:image") && y < 240) {
+        try {
+          const props = doc.getImageProperties(step.screenshotDataUrl);
+          const ratio = props.width > 0 ? props.height / props.width : 0.5625;
+          const targetWidth = contentWidth;
+          const targetHeight = Math.min(120, Math.max(50, targetWidth * ratio));
+
+          if (y + targetHeight + 4 > 285) {
+            doc.addPage();
+            y = 16;
+          }
+
+          doc.addImage(
+            step.screenshotDataUrl,
+            "PNG",
+            margin,
+            y + 2,
+            targetWidth,
+            targetHeight,
+            undefined,
+            "FAST"
+          );
+          y += targetHeight + 6;
+        } catch {
+          y += 4;
+        }
+      } else {
         y += 4;
       }
-    } else {
-      y += 4;
     }
   }
 

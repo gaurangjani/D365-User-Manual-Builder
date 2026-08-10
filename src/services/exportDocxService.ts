@@ -83,8 +83,48 @@ export const exportSessionToDocxBlob = async (
     new Paragraph("")
   ];
 
-  for (const step of session.steps) {
-    content.push(...createStepParagraphs(step, options), new Paragraph(""));
+  if (session.manualDraft?.sections?.length) {
+    for (const section of session.manualDraft.sections) {
+      content.push(
+        new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(section.title)] }),
+        new Paragraph(`Purpose: ${section.purpose}`),
+        new Paragraph(`Why: ${section.why}`),
+        new Paragraph(`Summary: ${section.summary}`),
+        new Paragraph(`Prerequisites: ${section.prerequisites.join("; ") || "-"}`),
+        new Paragraph(`Validation: ${section.validation}`)
+      );
+
+      if (options.includeNotes && section.notes.length > 0) {
+        content.push(new Paragraph(`Section notes: ${section.notes.join("; ")}`));
+      }
+      if (section.troubleshooting.length > 0) {
+        content.push(new Paragraph(`Troubleshooting: ${section.troubleshooting.join("; ")}`));
+      }
+
+      for (const step of section.steps) {
+        content.push(
+          new Paragraph({
+            heading: HeadingLevel.HEADING_3,
+            children: [new TextRun(`Step ${step.stepNumber}: ${step.title}`)]
+          }),
+          new Paragraph(`Purpose: ${step.purpose}`),
+          new Paragraph(`Instruction: ${step.instruction}`),
+          new Paragraph(`Expected outcome: ${step.expectedOutcome}`),
+          new Paragraph(`Why it matters: ${step.whyItMatters}`)
+        );
+        if (options.includeNotes) {
+          content.push(new Paragraph(`Notes: ${step.notes}`));
+        }
+        if (step.warnings.length > 0) {
+          content.push(new Paragraph(`Warnings: ${step.warnings.join("; ")}`));
+        }
+        content.push(new Paragraph(""));
+      }
+    }
+  } else {
+    for (const step of session.steps) {
+      content.push(...createStepParagraphs(step, options), new Paragraph(""));
+    }
   }
 
   const doc = new Document({

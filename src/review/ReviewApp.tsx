@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { RecordingSession, Step } from "../models/types";
+import type { ManualDraft, ManualSection, ManualStep, RecordingSession, Step } from "../models/types";
 import { applyScreenshotEditsToDataUrl } from "../services/redactionService";
 import { runtimeSendMessage } from "../utils/browserUtils";
 import { RedactionCanvas } from "./components/RedactionCanvas";
@@ -11,6 +11,7 @@ export const ReviewApp = (): JSX.Element => {
   const currentYear = new Date().getFullYear();
   const [session, setSession] = useState<RecordingSession | null>(null);
   const [drafts, setDrafts] = useState<Record<string, StepDraft>>({});
+  const [manualDraft, setManualDraft] = useState<ManualDraft | null>(null);
   const [error, setError] = useState("");
 
   const refresh = async (): Promise<void> => {
@@ -27,6 +28,7 @@ export const ReviewApp = (): JSX.Element => {
   useEffect(() => {
     if (!session) {
       setDrafts({});
+      setManualDraft(null);
       return;
     }
     setDrafts((previous) => {
@@ -40,6 +42,7 @@ export const ReviewApp = (): JSX.Element => {
       }
       return next;
     });
+    setManualDraft(session.manualDraft ?? null);
   }, [session]);
 
   const setDraftField = (stepId: string, field: keyof StepDraft, value: string): void => {
@@ -169,6 +172,95 @@ export const ReviewApp = (): JSX.Element => {
     setSession(response.session ?? null);
   };
 
+  const generateManual = async (): Promise<void> => {
+    if (!session) {
+      return;
+    }
+    const response = await runtimeSendMessage<SessionResponse>({
+      type: "GENERATE_MANUAL_DRAFT",
+      payload: { sessionId: session.id }
+    });
+    if (!response.ok) {
+      setError(response.error ?? "Failed to generate manual draft.");
+      return;
+    }
+    setSession(response.session ?? null);
+  };
+
+  const saveManualDraft = async (nextDraft: ManualDraft): Promise<void> => {
+    if (!session) {
+      return;
+    }
+    const response = await runtimeSendMessage<SessionResponse>({
+      type: "UPDATE_MANUAL_DRAFT",
+      payload: { sessionId: session.id, manualDraft: nextDraft }
+    });
+    if (!response.ok) {
+      setError(response.error ?? "Failed to save manual draft.");
+      return;
+    }
+    setSession(response.session ?? null);
+  };
+
+  const updateManualSectionField = async (
+    sectionId: string,
+    field: keyof Pick<ManualSection, "title" | "summary" | "purpose" | "why" | "validation">,
+    value: string
+  ): Promise<void> => {
+    if (!manualDraft) {
+      return;
+    }
+    const nextDraft: ManualDraft = {
+      ...manualDraft,
+      sections: manualDraft.sections.map((section) =>
+        section.id === sectionId ? { ...section, [field]: value } : section
+      )
+    };
+    setManualDraft(nextDraft);
+    await saveManualDraft(nextDraft);
+  };
+
+  const updateManualStepField = async (
+    sectionId: string,
+    stepId: string,
+    field: keyof Pick<ManualStep, "title" | "purpose" | "instruction" | "expectedOutcome" | "whyItMatters" | "notes">,
+    value: string
+  ): Promise<void> => {
+    if (!manualDraft) {
+      return;
+    }
+    const nextDraft: ManualDraft = {
+      ...manualDraft,
+      sections: manualDraft.sections.map((section) =>
+        section.id === sectionId
+          ? {
+              ...section,
+              steps: section.steps.map((step) =>
+                step.id === stepId ? { ...step, [field]: value } : step
+              )
+            }
+          : section
+      )
+    };
+    setManualDraft(nextDraft);
+    await saveManualDraft(nextDraft);
+  };
+
+  const regenerateSection = async (sectionId: string): Promise<void> => {
+    if (!session) {
+      return;
+    }
+    const response = await runtimeSendMessage<SessionResponse>({
+      type: "REGENERATE_MANUAL_SECTION",
+      payload: { sessionId: session.id, sectionId }
+    });
+    if (!response.ok) {
+      setError(response.error ?? "Failed to regenerate section.");
+      return;
+    }
+    setSession(response.session ?? null);
+  };
+
   if (!session) {
     return (
       <div className="container">
@@ -183,7 +275,7 @@ export const ReviewApp = (): JSX.Element => {
       <div className="card">
         <h2>Review - {session.title}</h2>
         <p className="muted">
-          Edit instructions, redact screenshots, and export only after validation of every step.
+          Edit manual sections, validate why/purpose quality, redact screenshots, and export.
         </p>
         <div className="row" style={{ marginTop: 8 }}>
           <span className="pill">{session.steps.length} Step(s)</span>
@@ -194,6 +286,9 @@ export const ReviewApp = (): JSX.Element => {
       </div>
       <div className="card">
         <div className="row">
+          <button onClick={generateManual} disabled={session.steps.length === 0}>
+            Generate Manual Draft
+          </button>
           <button onClick={() => exportFormat("EXPORT_MARKDOWN")} disabled={session.steps.length === 0}>
             Export Markdown
           </button>
@@ -208,6 +303,199 @@ export const ReviewApp = (): JSX.Element => {
           </button>
         </div>
       </div>
+      {manualDraft ? (
+        <div className="card">
+          <h3>Manual draft</h3>
+          <p className="muted">
+            Mode: {manualDraft.verbosityMode.replaceAll("_", " ")} · Generator: {manualDraft.generatedWith}
+          </p>
+          {manualDraft.qualityIssues.length > 0 ? (
+            <div className="card danger">
+              {manualDraft.qualityIssues.map((issue) => (
+                <div key={issue}>{issue}</div>
+              ))}
+            </div>
+          ) : (
+            <div className="muted">No quality issues detected.</div>
+          )}
+          {manualDraft.sections.map((section) => (
+            <div className="card" key={section.id}>
+              <div className="row" style={{ justifyContent: "space-between" }}>
+                <h4 style={{ margin: 0 }}>{section.title}</h4>
+                <button onClick={() => regenerateSection(section.id)}>Regenerate Section</button>
+              </div>
+              <label style={{ marginTop: 8, display: "block" }}>Title</label>
+              <input
+                value={section.title}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setManualDraft((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          sections: previous.sections.map((item) =>
+                            item.id === section.id ? { ...item, title: value } : item
+                          )
+                        }
+                      : previous
+                  );
+                }}
+                onBlur={(e) => updateManualSectionField(section.id, "title", e.target.value)}
+              />
+              <label style={{ marginTop: 8, display: "block" }}>Purpose</label>
+              <textarea
+                value={section.purpose}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setManualDraft((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          sections: previous.sections.map((item) =>
+                            item.id === section.id ? { ...item, purpose: value } : item
+                          )
+                        }
+                      : previous
+                  );
+                }}
+                onBlur={(e) => updateManualSectionField(section.id, "purpose", e.target.value)}
+                rows={2}
+              />
+              <label style={{ marginTop: 8, display: "block" }}>Why</label>
+              <textarea
+                value={section.why}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setManualDraft((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          sections: previous.sections.map((item) =>
+                            item.id === section.id ? { ...item, why: value } : item
+                          )
+                        }
+                      : previous
+                  );
+                }}
+                onBlur={(e) => updateManualSectionField(section.id, "why", e.target.value)}
+                rows={2}
+              />
+              <label style={{ marginTop: 8, display: "block" }}>Validation</label>
+              <textarea
+                value={section.validation}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setManualDraft((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          sections: previous.sections.map((item) =>
+                            item.id === section.id ? { ...item, validation: value } : item
+                          )
+                        }
+                      : previous
+                  );
+                }}
+                onBlur={(e) => updateManualSectionField(section.id, "validation", e.target.value)}
+                rows={2}
+              />
+              {section.steps.map((step) => (
+                <div key={step.id} style={{ border: "1px solid #d0d7de", borderRadius: 8, padding: 10, marginTop: 10 }}>
+                  <strong>
+                    Step {step.stepNumber} - {step.title}
+                  </strong>
+                  <label style={{ marginTop: 8, display: "block" }}>Instruction</label>
+                  <textarea
+                    value={step.instruction}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setManualDraft((previous) =>
+                        previous
+                          ? {
+                              ...previous,
+                              sections: previous.sections.map((item) =>
+                                item.id === section.id
+                                  ? {
+                                      ...item,
+                                      steps: item.steps.map((candidate) =>
+                                        candidate.id === step.id
+                                          ? { ...candidate, instruction: value }
+                                          : candidate
+                                      )
+                                    }
+                                  : item
+                              )
+                            }
+                          : previous
+                      );
+                    }}
+                    onBlur={(e) =>
+                      updateManualStepField(section.id, step.id, "instruction", e.target.value)
+                    }
+                    rows={3}
+                  />
+                  <label style={{ marginTop: 8, display: "block" }}>Why it matters</label>
+                  <textarea
+                    value={step.whyItMatters}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setManualDraft((previous) =>
+                        previous
+                          ? {
+                              ...previous,
+                              sections: previous.sections.map((item) =>
+                                item.id === section.id
+                                  ? {
+                                      ...item,
+                                      steps: item.steps.map((candidate) =>
+                                        candidate.id === step.id
+                                          ? { ...candidate, whyItMatters: value }
+                                          : candidate
+                                      )
+                                    }
+                                  : item
+                              )
+                            }
+                          : previous
+                      );
+                    }}
+                    onBlur={(e) =>
+                      updateManualStepField(section.id, step.id, "whyItMatters", e.target.value)
+                    }
+                    rows={2}
+                  />
+                  <label style={{ marginTop: 8, display: "block" }}>Notes</label>
+                  <textarea
+                    value={step.notes}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setManualDraft((previous) =>
+                        previous
+                          ? {
+                              ...previous,
+                              sections: previous.sections.map((item) =>
+                                item.id === section.id
+                                  ? {
+                                      ...item,
+                                      steps: item.steps.map((candidate) =>
+                                        candidate.id === step.id ? { ...candidate, notes: value } : candidate
+                                      )
+                                    }
+                                  : item
+                              )
+                            }
+                          : previous
+                      );
+                    }}
+                    onBlur={(e) => updateManualStepField(section.id, step.id, "notes", e.target.value)}
+                    rows={2}
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
       {error ? <div className="card danger">{error}</div> : null}
       {session.steps.map((step) => {
         const draft = getDraft(step);

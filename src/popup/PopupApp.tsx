@@ -105,6 +105,7 @@ export const PopupApp = (): JSX.Element => {
           onPause={() => updateSession("PAUSE_RECORDING")}
           onResume={() => updateSession("RESUME_RECORDING")}
           onStop={() => updateSession("STOP_RECORDING")}
+          onGenerateManual={() => updateSession("GENERATE_MANUAL_DRAFT")}
           onOpenReview={openReview}
           onExportMarkdown={() => exportFormat("EXPORT_MARKDOWN")}
           onExportHtml={() => exportFormat("EXPORT_HTML")}
