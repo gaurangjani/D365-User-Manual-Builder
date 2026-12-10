@@ -12,6 +12,7 @@
     "https://api.anthropic.com/*",
     "https://openrouter.ai/*",
     "https://generativelanguage.googleapis.com/*",
+    "https://opencode.ai/*",
     "https://api.opencode.ai/*",
     "https://*.openai.azure.com/*"
   ],

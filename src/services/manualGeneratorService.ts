@@ -71,7 +71,7 @@ const DEFAULT_ENDPOINTS: Record<AiProvider, string> = {
   anthropic: "https://api.anthropic.com/v1/messages",
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
   google_gemini: "https://generativelanguage.googleapis.com/v1beta/interactions",
-  opencode: "https://api.opencode.ai/v1/chat/completions",
+  opencode: "https://opencode.ai/zen/v1/chat/completions",
   microsoft_copilot: ""
 };
 
