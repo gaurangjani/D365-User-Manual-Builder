@@ -178,3 +178,4 @@ Project documentation is maintained in [`docs/`](docs):
 - [User Manual](docs/D365%20Manual%20Builder%20%E2%80%94%20User%20Manual.md)
 - [Privacy Statement](docs/PRIVACY.md)
 - [Security Policy](docs/SECURITY.md)
+- [Chrome Web Store submission pack](docs/STORE_LISTING.md)

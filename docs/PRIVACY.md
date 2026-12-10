@@ -35,3 +35,16 @@ Users can:
 - Export from popup or review page (Markdown, HTML, Word, PDF).
 - Toggle optional export metadata fields (Element, Role, URL) in Options.
 - Delete recording sessions.
+
+## Optional AI rewrite (third-party processing)
+
+AI rewrite is **off by default**. When a user turns it on in Options and generates a manual:
+
+- The manual draft is sent to the AI provider the user selected (OpenAI, Anthropic, OpenRouter, Google Gemini, OpenCode, or a user-supplied Microsoft Copilot-compatible endpoint). This includes step titles, instructions, notes, page titles and detected element labels. Screenshots are **not** sent.
+- The request uses the user's own API key or provider login, stored locally in the browser. The extension author does not receive, proxy or store this data.
+- Handling of that data is governed by the chosen provider's own terms and privacy policy.
+- Users can avoid all third-party transfer by leaving AI rewrite disabled. Draft generation, step cleanup and export then run entirely in the browser.
+
+## Developer access
+
+The extension has no analytics, telemetry or remote servers operated by the developer.
