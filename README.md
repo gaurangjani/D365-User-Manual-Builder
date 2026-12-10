@@ -18,6 +18,7 @@ This scaffold implements the core product architecture and **Phases 1-4 baseline
 10. AI authentication modes: API key for all providers, plus provider login for Google Gemini and Microsoft Copilot modes.
 11. Markdown, HTML, Word (DOCX), and PDF export with download.
 12. Export-field toggles (Element, Role, URL) configurable in Options.
+13. Automatic removal of unnecessary recorded steps: a rule-based pass (duplicate and unlabelled clicks) plus optional AI pruning, with a list of removed steps in Review.
 
 ## Security and privacy defaults
 
@@ -70,7 +71,11 @@ npm run build
 
 Output is generated in `dist\`.
 
+> **Corporate PCs where PowerShell blocks scripts:** `npm` may fail with "running scripts is disabled on this system". Use `npm.cmd install` and `npm.cmd run build`, run the commands from Command Prompt instead, or build on another machine and copy the resulting `dist` folder.
+
 ## Load extension in Chrome
+
+You must load the **built** `dist` folder, not the repository root. The root `manifest.json` references `assets/*.js` files that only exist after `npm run build`; loading the root fails with "Could not load javascript 'assets/content.js'". Users who install from the Chrome Web Store do not build anything.
 
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
@@ -104,6 +109,36 @@ npm run lint
 5. Steps are auto-captured while recording.
 6. Open **Review** to generate/edit the manual draft sections, remove unwanted steps, and redact screenshots.
 7. Export directly from popup or review page as Markdown, HTML, Word, or PDF.
+
+## AI providers
+
+Enable **AI manual rewrite** in Options, choose a provider, then enter the model, endpoint (a default is filled in) and API key. Use **Test Provider Connection** to verify. Every provider's host must be listed in `host_permissions` in `manifest.json`; otherwise Chrome blocks the call with a CORS error.
+
+| Provider | Default endpoint | Notes |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1/chat/completions` | |
+| Anthropic | `https://api.anthropic.com/v1/messages` | |
+| OpenRouter | `https://openrouter.ai/api/v1/chat/completions` | Test uses the `/models` endpoint. |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/interactions` | Supports provider login. |
+| Opencode (Zen) | `https://opencode.ai/zen/v1/chat/completions` | Free models are rate limited (HTTP 429 `FreeUsageLimitError`). |
+| Opencode (Go) | set manually: `https://opencode.ai/inference/go/openai/v1/chat/completions` | Requires an OpenCode Go subscription and a Go model ID. |
+| Microsoft Copilot-compatible | none, enter your own | Supports provider login. |
+
+### Using OpenCode
+
+- **Host permission:** `https://opencode.ai/*` is in `host_permissions`. If you see `blocked by CORS policy ... opencode.ai`, you are running a build without it: rebuild, reload the extension from `dist`, and check `dist/manifest.json`.
+- **Session header:** OpenCode requires an `x-opencode-session` header; the extension sends a random per-session ID automatically. Without it the API returns `400 MissingSessionID`.
+- **Go plan:** Set the endpoint above, use the key from the OpenCode Go page, and use a Go model ID (list: `https://opencode.ai/inference/go/v1/models`). Use the plain model ID, not the `opencode-go/<id>` form used in OpenCode's own config.
+- **Free tier:** Zen free models such as `big-pickle` return 429 when the free limit is reached. Wait, switch to Go, or use another provider.
+
+## Removing unnecessary steps
+
+When **Remove unnecessary steps** is on (default, in Options), manual generation filters recording noise:
+
+1. **Rule-based pass (no AI):** drops clicks on unlabelled elements and repeated clicks on the same element on the same page.
+2. **AI pass (only when AI rewrite is enabled):** the model may omit steps that add nothing, such as accidental clicks, focus/hover noise or redundant navigation. It must keep steps that open a menu or dialog that a later step needs.
+3. **Safeguards:** steps you edited or that have notes or warnings are never removed. If the AI removes a protected step, every step, or more than half of the steps, its result is rejected and the template draft is used instead, with a note explaining why. Remaining steps are renumbered.
+4. **Visibility:** Review shows a collapsible list of removed steps with the reason and whether a rule or the AI removed them. There is no per-step restore button; turn the setting off and regenerate to keep every step. **Regenerate Section** never removes steps.
 
 ## Export options
 

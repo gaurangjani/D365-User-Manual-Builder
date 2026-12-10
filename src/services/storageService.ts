@@ -13,6 +13,7 @@ const defaultSettings: ExtensionSettings = {
   includeUrlInExport: true,
   manualVerbosityMode: "end_user",
   enableAiManualRewrite: false,
+  pruneUnnecessarySteps: true,
   aiProvider: "openai",
   aiAuthMode: "api_key",
   aiApiKey: "",

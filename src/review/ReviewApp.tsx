@@ -334,6 +334,23 @@ export const ReviewApp = (): JSX.Element => {
           ) : (
             <div className="muted">No quality issues detected.</div>
           )}
+          {manualDraft.removedSteps && manualDraft.removedSteps.length > 0 ? (
+            <details className="card">
+              <summary>
+                {manualDraft.removedSteps.length} unnecessary step(s) removed from this manual
+              </summary>
+              <ul>
+                {manualDraft.removedSteps.map((removed) => (
+                  <li key={removed.id}>
+                    {removed.label} — {removed.reason} ({removed.removedBy === "ai" ? "AI" : "rule"})
+                  </li>
+                ))}
+              </ul>
+              <div className="muted">
+                To keep every recorded step, turn off "Remove unnecessary steps" in Options and regenerate.
+              </div>
+            </details>
+          ) : null}
           {manualDraft.sections.map((section) => (
             <div className="card" key={section.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>

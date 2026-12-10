@@ -95,12 +95,20 @@ export interface ManualSection {
   steps: ManualStep[];
 }
 
+export interface RemovedStep {
+  id: string;
+  label: string;
+  reason: string;
+  removedBy: "rule" | "ai";
+}
+
 export interface ManualDraft {
   version: number;
   generatedAt: string;
   generatedWith: "template" | "ai";
   verbosityMode: ManualVerbosityMode;
   qualityIssues: string[];
+  removedSteps?: RemovedStep[];
   sections: ManualSection[];
 }
 
@@ -145,6 +153,7 @@ export interface ExtensionSettings {
   includeUrlInExport: boolean;
   manualVerbosityMode: ManualVerbosityMode;
   enableAiManualRewrite: boolean;
+  pruneUnnecessarySteps: boolean;
   aiProvider: AiProvider;
   aiAuthMode: AiAuthMode;
   aiApiKey: string;

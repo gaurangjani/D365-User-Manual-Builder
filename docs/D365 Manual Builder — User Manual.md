@@ -53,6 +53,16 @@ After recording, use one of these:
 
 The generated draft is section-based and designed for end-user documentation rather than automation scripts.
 
+### Unnecessary steps are removed automatically
+
+Browsers record every click, including accidental or repeated ones. When **Remove unnecessary steps** is enabled in Options (default), generation:
+
+- Drops clicks on unlabelled elements and repeated clicks on the same element (no AI needed).
+- If AI rewrite is enabled, lets the AI also omit steps that add nothing to the process.
+- Never removes a step you edited or that has notes or warnings.
+
+In **Review**, expand "N unnecessary step(s) removed from this manual" to see what was removed and why. To keep every recorded step, turn the setting off in Options and generate again.
+
 ## 5. Review and refine the manual
 
 Open **Review Manual** from popup/side panel.
@@ -107,12 +117,23 @@ In **Options**, configure:
   - Model + endpoint
   - Authentication mode (API key or provider login where supported)
   - Google/Microsoft provider-login settings
+  - **Test Provider Connection** to verify the endpoint, key and model
+- Remove unnecessary steps (on by default)
 - Export metadata toggles:
   - Include Element
   - Include Role
   - Include URL
 
 If a toggle is disabled, that metadata is not included in export output.
+
+### Setting up an AI provider
+
+1. Tick **Enable AI rewrite**, choose the **Provider**, and enter the **Model**, **Endpoint** and **API key**.
+2. Click **Test Provider Connection**, then **Save options**.
+
+**OpenCode Zen (free models):** endpoint `https://opencode.ai/zen/v1/chat/completions`. Free models can hit a usage limit (error 429 "Free usage limit reached").
+
+**OpenCode Go (subscription):** endpoint `https://opencode.ai/inference/go/openai/v1/chat/completions`, your Go API key, and a Go model ID from `https://opencode.ai/inference/go/v1/models` (use the plain ID, not `opencode-go/<id>`).
 
 ## 9. Security and privacy
 
@@ -133,6 +154,20 @@ See:
 - Ensure you are on latest build.
 - Reload the extension after updates.
 - Keep very large sessions split into smaller recordings when practical.
+
+### "Could not load javascript 'assets/content.js'" when loading the extension
+
+You selected the repository folder. Run `npm run build` and load the generated `dist` folder instead. If `npm` is blocked by PowerShell's execution policy, use `npm.cmd`, Command Prompt, or build on another machine.
+
+### Provider test errors
+
+| Error | Meaning and fix |
+| --- | --- |
+| `blocked by CORS policy` | The provider host is missing from `host_permissions`, or an old build is loaded. Rebuild, reload from `dist`, and check `dist/manifest.json`. |
+| `429 FreeUsageLimitError` | OpenCode free usage limit reached. Wait, subscribe to OpenCode Go, or use another provider. |
+| `400 MissingSessionID` | The `x-opencode-session` header is missing. Use a build that includes it. |
+| Model not found / 4xx about the model | The model ID is not available on that endpoint. Pick a model the provider lists. |
+| "AI rewrite unavailable: AI removed too many steps" | The AI's pruning was rejected by safeguards and the template draft was used. Regenerate, or turn off Remove unnecessary steps. |
 
 ### UI not reflecting latest changes
 

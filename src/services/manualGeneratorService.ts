@@ -6,6 +6,7 @@ import type {
   ManualStep,
   ManualVerbosityMode,
   RecordingSession,
+  RemovedStep,
   Step
 } from "../models/types";
 import { nowIso } from "../utils/dateUtils";
@@ -20,6 +21,7 @@ interface GroupedSteps {
 interface GenerateOptions {
   temperature: number;
   regenerateSectionId?: string;
+  pruneSteps?: boolean;
 }
 
 interface OpenAiChoiceMessage {
@@ -65,6 +67,7 @@ interface RequestConfig {
 
 const APP_TITLE = "D365 Manual Builder";
 const APP_REFERER = "https://d365finance.uk";
+const OPENCODE_SESSION_ID = crypto.randomUUID();
 
 const DEFAULT_ENDPOINTS: Record<AiProvider, string> = {
   openai: "https://api.openai.com/v1/chat/completions",
@@ -181,6 +184,45 @@ const groupSteps = (session: RecordingSession): GroupedSteps[] => {
   return Array.from(groups.values());
 };
 
+const isProtectedStep = (step: Step): boolean =>
+  step.userEdited || step.notes.trim().length > 0 || step.warnings.length > 0;
+
+const stepLabel = (step: Step): string =>
+  safeText(step.title, safeText(step.detectedElementLabel, step.id));
+
+// Rule-based pass: drops obvious recording noise without calling any AI provider.
+const pruneObviousNoise = (session: RecordingSession): { session: RecordingSession; removed: RemovedStep[] } => {
+  const kept: Step[] = [];
+  const removed: RemovedStep[] = [];
+  for (const step of session.steps) {
+    const label = step.detectedElementLabel.trim().toLowerCase();
+    const previous = kept[kept.length - 1];
+    let reason = "";
+    if (!isProtectedStep(step) && step.detectedActionType === "click") {
+      if (!label) {
+        reason = "Click on an unlabelled element";
+      } else if (
+        previous &&
+        previous.detectedActionType === "click" &&
+        previous.detectedElementLabel.trim().toLowerCase() === label &&
+        previous.pageTitle === step.pageTitle
+      ) {
+        reason = "Repeated click on the same element";
+      }
+    }
+    if (reason) {
+      removed.push({ id: step.id, label: stepLabel(step), reason, removedBy: "rule" });
+    } else {
+      kept.push(step);
+    }
+  }
+  // Never filter a recording down to nothing.
+  if (kept.length === 0) {
+    return { session, removed: [] };
+  }
+  return { session: { ...session, steps: kept }, removed };
+};
+
 const buildTemplateDraft = (session: RecordingSession, mode: ManualVerbosityMode): ManualDraft => {
   const grouped = groupSteps(session);
   const verbosity = mapVerbosity(mode);
@@ -230,6 +272,14 @@ const buildAiPrompt = (
   settings: ExtensionSettings,
   options: GenerateOptions
 ): string => {
+  const protectedIds = new Set(session.steps.filter(isProtectedStep).map((step) => `manual-step-${step.id}`));
+  const pruneLines = options.pruneSteps
+    ? [
+        "P1. You may OMIT steps that add nothing to the business process: accidental or repeated clicks, clicks on non-actionable areas, focus/hover noise, and navigation that a later step makes redundant.",
+        "P2. Never omit a step marked protected:true. Never invent steps. Keep remaining steps in their original order.",
+        "P3. Do not omit a step that opens a menu, dropdown, dialog or tab that a later step depends on."
+      ]
+    : [];
   const source = {
     title: session.title,
     processName: session.processName,
@@ -256,7 +306,8 @@ const buildAiPrompt = (
         whyItMatters: step.whyItMatters,
         notes: step.notes,
         warnings: step.warnings,
-        sourceStepIds: step.sourceStepIds
+        sourceStepIds: step.sourceStepIds,
+        ...(protectedIds.has(step.id) ? { protected: true } : {})
       }))
     }))
   };
@@ -290,6 +341,7 @@ const buildAiPrompt = (
     "6. Ensure every section and step has clear why/purpose language.",
     ...sourcePolicyLines,
     ...regenerateLines,
+    ...pruneLines,
     "Input JSON:",
     JSON.stringify(source)
   ].join("\n");
@@ -356,7 +408,9 @@ const buildOpenAiCompatibleConfig = (
     endpoint,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${credential}`
+      Authorization: `Bearer ${credential}`,
+      // OpenCode Go/Zen routes requests by session and rejects calls without this header.
+      ...(settings.aiProvider === "opencode" ? { "x-opencode-session": OPENCODE_SESSION_ID } : {})
     },
     body: {
       model,
@@ -578,6 +632,49 @@ const readResponseContent = async (
   return parseOpenAiResponse(response);
 };
 
+const sourceIdOf = (step: ManualStep): string[] =>
+  step.sourceStepIds?.length ? step.sourceStepIds : [step.id.replace(/^manual-step-/, "")];
+
+// Works out which steps the AI dropped, enforces safety limits, and renumbers what is left.
+const applyAiPruning = (
+  draft: ManualDraft,
+  aiSections: ManualSection[],
+  session: RecordingSession
+): { sections: ManualSection[]; removed: RemovedStep[] } => {
+  const returned = new Set(aiSections.flatMap((section) => section.steps.flatMap(sourceIdOf)));
+  const original = draft.sections.flatMap((section) => section.steps.flatMap(sourceIdOf));
+  if (returned.size === 0) {
+    throw new Error("AI removed every step.");
+  }
+  const sessionSteps = new Map(session.steps.map((step) => [step.id, step]));
+  const removed: RemovedStep[] = [];
+  for (const id of original) {
+    if (returned.has(id)) {
+      continue;
+    }
+    const step = sessionSteps.get(id);
+    if (step && isProtectedStep(step)) {
+      throw new Error("AI removed a step that you edited or annotated.");
+    }
+    removed.push({
+      id,
+      label: step ? stepLabel(step) : id,
+      reason: "Judged unnecessary by AI",
+      removedBy: "ai"
+    });
+  }
+  if (removed.length > Math.ceil(original.length * 0.5)) {
+    throw new Error(`AI removed ${removed.length} of ${original.length} steps, which is too many to trust.`);
+  }
+  const sections = aiSections
+    .filter((section) => section.steps.length > 0)
+    .map((section) => ({
+      ...section,
+      steps: section.steps.map((step, index) => ({ ...step, stepNumber: index + 1 }))
+    }));
+  return { sections, removed };
+};
+
 const aiRewriteDraft = async (
   session: RecordingSession,
   draft: ManualDraft,
@@ -599,12 +696,16 @@ const aiRewriteDraft = async (
 
   const prompt = buildAiPrompt(session, draft, settings, options);
   const content = await requestProviderText(settings, prompt, options);
-  const sections = parseAiJson(content);
+  const parsedSections = parseAiJson(content);
+  const { sections, removed } = options.pruneSteps
+    ? applyAiPruning(draft, parsedSections, session)
+    : { sections: parsedSections, removed: [] as RemovedStep[] };
 
   const rewritten: ManualDraft = {
     ...draft,
     generatedAt: nowIso(),
     generatedWith: "ai",
+    removedSteps: [...(draft.removedSteps ?? []), ...removed],
     sections
   };
   rewritten.qualityIssues = manualQualityService.validateDraft(rewritten);
@@ -679,10 +780,16 @@ export const manualGeneratorService = {
     return parsed.message || "Provider connection validated.";
   },
   async generateDraft(session: RecordingSession, settings: ExtensionSettings): Promise<ManualDraft> {
-    const templateDraft = buildTemplateDraft(session, settings.manualVerbosityMode);
+    const prune = settings.pruneUnnecessarySteps;
+    const filtered = prune ? pruneObviousNoise(session) : { session, removed: [] as RemovedStep[] };
+    const templateDraft = buildTemplateDraft(filtered.session, settings.manualVerbosityMode);
+    if (filtered.removed.length > 0) {
+      templateDraft.removedSteps = filtered.removed;
+    }
     try {
-      const rewritten = await aiRewriteDraft(session, templateDraft, settings, {
-        temperature: 0.2
+      const rewritten = await aiRewriteDraft(filtered.session, templateDraft, settings, {
+        temperature: 0.2,
+        pruneSteps: prune
       });
       return rewritten;
     } catch (error) {

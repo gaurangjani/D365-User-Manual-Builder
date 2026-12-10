@@ -29,6 +29,7 @@ export const OptionsApp = (): JSX.Element => {
     includeUrlInExport: true,
     manualVerbosityMode: "end_user",
     enableAiManualRewrite: false,
+    pruneUnnecessarySteps: true,
     aiProvider: "openai",
     aiAuthMode: "api_key",
     aiApiKey: "",
@@ -174,6 +175,14 @@ export const OptionsApp = (): JSX.Element => {
       </div>
       <div className="card">
         <h3 style={{ marginTop: 0 }}>AI manual rewrite (optional)</h3>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={settings.pruneUnnecessarySteps}
+            onChange={(e) => setSettings({ ...settings, pruneUnnecessarySteps: e.target.checked })}
+          />
+          <span>Remove unnecessary steps (duplicate or empty clicks; AI also removes noise when rewrite is enabled)</span>
+        </label>
         <label className="checkbox-row">
           <input
             type="checkbox"
