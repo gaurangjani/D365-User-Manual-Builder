@@ -17,8 +17,8 @@ PowerShell: `Compress-Archive -Path dist\* -DestinationPath d365-manual-builder-
 
 **Name:** D365 Manual Builder
 
-**Short description (max 132 chars):**
-Record Dynamics 365 business processes and turn them into editable user manuals with screenshots. Export to Word, PDF, HTML, Markdown.
+**Short description (max 132 chars; this one is 123):**
+Record Dynamics 365 steps and turn them into editable user manuals with screenshots. Export to Word, PDF, HTML or Markdown.
 
 **Detailed description:**
 D365 Manual Builder helps functional consultants, trainers and business users document Microsoft Dynamics 365 processes.
@@ -55,6 +55,32 @@ Record a user's own Dynamics 365 / Power Apps navigation steps with screenshots 
 - **Sent off device:** only when the user enables AI rewrite: draft text (not screenshots) to the user's chosen provider.
 - Certify: no selling of user data, no use unrelated to the single purpose, no creditworthiness or lending use.
 - **Privacy policy URL:** host `docs/PRIVACY.md` publicly (for example GitHub Pages or a public repository link) and paste the URL.
+
+## Store listing links
+
+- **Homepage / official URL:** `https://d365finance.uk` (the site named in the extension's footer; use your own if different).
+- **Support URL:** `https://github.com/gaurangjani/D365-User-Manual-Builder/issues`
+- **Privacy policy URL:** public link to `docs/PRIVACY.md`, e.g. `https://github.com/gaurangjani/D365-User-Manual-Builder/blob/main/docs/PRIVACY.md` (the repository must be public for reviewers to open it; otherwise host the text elsewhere).
+
+## Remote code
+
+Select **No, I am not using remote code**. All JavaScript is bundled in the package. The AI provider calls send and receive data only; no code is downloaded or evaluated.
+
+## Data usage checkboxes (Privacy tab)
+
+Tick, to be conservative: **Website content** (page titles, element labels, screenshots), **User activity** (recorded clicks and steps), **Authentication information** (API keys and OAuth tokens stored locally), and **Web history** (sanitised page URLs stored with steps). Leave the others unticked. Then tick all three certifications.
+
+## Distribution tab
+
+- **Pricing:** Free.
+- **Regions:** All regions (or restrict to your own).
+- **Visibility:** Public, Unlisted (link only) or Private (your Google Workspace domain). For an internal company tool, Unlisted or Private is usually best.
+
+## Instructions for reviewers ("Test instructions")
+
+Paste into the dashboard:
+
+> The extension only records on Microsoft Dynamics 365 / Power Apps pages (*.dynamics.com, *.powerapps.com), which require a licensed tenant login. Without one, you can still verify the UI: click the toolbar icon, open Options (AI rewrite is off by default and needs no account), and open the Review page. To test recording: sign in to any Dynamics 365 environment, click the extension icon, create a session, press Start, click through a few records, press Stop, open Review, click Generate Manual Draft, then export to Markdown/HTML/Word/PDF. AI rewrite is optional: it needs the reviewer's own API key for a provider such as OpenRouter, and sends draft text (never screenshots) to that provider only.
 
 ## Assets you still need to provide
 
