@@ -1,6 +1,6 @@
 # Chrome Web Store submission pack
 
-Use this when filling in the Chrome Web Store Developer Dashboard. Version: **0.2.0**.
+Use this when filling in the Chrome Web Store Developer Dashboard. Version: **0.2.1**.
 
 ## Package
 
@@ -11,7 +11,7 @@ npm run build
 
 Zip the **contents** of `dist/` (so `manifest.json` is at the zip root). Do not zip the repository.
 
-PowerShell: `Compress-Archive -Path dist\* -DestinationPath d365-manual-builder-0.2.0.zip`
+PowerShell: `Compress-Archive -Path dist\* -DestinationPath d365-manual-builder-0.2.1.zip`
 
 ## Listing text
 

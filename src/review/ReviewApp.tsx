@@ -26,6 +26,20 @@ export const ReviewApp = (): JSX.Element => {
     refresh().catch((err: Error) => setError(err.message));
   }, []);
 
+  // Stopping a recording generates the draft in the background; pick it up when it lands.
+  useEffect(() => {
+    if (manualDraft) {
+      return undefined;
+    }
+    const onStorageChange = (_changes: Record<string, unknown>, area: string): void => {
+      if (area === "local") {
+        refresh().catch(() => undefined);
+      }
+    };
+    chrome.storage.onChanged.addListener(onStorageChange);
+    return () => chrome.storage.onChanged.removeListener(onStorageChange);
+  }, [manualDraft]);
+
   useEffect(() => {
     if (!session) {
       setDrafts({});

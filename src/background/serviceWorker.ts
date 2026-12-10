@@ -224,6 +224,26 @@ const resolveDraftSessionForExport = async (
   return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
 };
 
+const generateDraftAfterStop = async (sessionId: string): Promise<void> => {
+  try {
+    const settings = await storageService.getSettings();
+    const snapshot = (await storageService.getSessions()).find((item) => item.id === sessionId);
+    if (!snapshot) {
+      return;
+    }
+    const draft = await manualGeneratorService.generateDraft(snapshot, settings);
+    // Re-read storage so edits made while the draft was generating are not overwritten.
+    const latestSessions = await storageService.getSessions();
+    const latest = latestSessions.find((item) => item.id === sessionId);
+    if (!latest) {
+      return;
+    }
+    await persistSessionUpdate(latestSessions, upsertManualDraft(latest, draft));
+  } catch {
+    // The user can still generate the draft manually from Review.
+  }
+};
+
 const buildStep = (
   session: RecordingSession,
   context: CaptureContext,
@@ -391,13 +411,13 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     if (message.type === "STOP_RECORDING") {
       const sessions = await storageService.getSessions();
       const session = getSessionById(sessions, message.payload.sessionId);
+      // Stop capturing immediately: persist the status and silence the page first.
       const completed = recordingService.setStatus(session, "completed");
-      const settings = await storageService.getSettings();
-      const draft = await manualGeneratorService.generateDraft(completed, settings);
-      const updated = upsertManualDraft(completed, draft);
-      await persistSessionUpdate(sessions, updated);
+      await persistSessionUpdate(sessions, completed);
       await notifyContentScriptRecordingState(false);
-      sendResponse({ ok: true, session: updated });
+      sendResponse({ ok: true, session: completed });
+      // Draft generation can take many seconds (AI call), so it runs after the stop has taken effect.
+      void generateDraftAfterStop(completed.id);
       return;
     }
 
