@@ -42,7 +42,7 @@ Record a user's own Dynamics 365 / Power Apps navigation steps with screenshots 
 | Permission | Justification |
 | --- | --- |
 | `storage`, `unlimitedStorage` | Stores recording sessions, screenshots and settings locally. Screenshots make sessions large. |
-| `activeTab`, `tabs` | Finds the active Dynamics 365 tab to start/stop recording, capture a screenshot of the visible tab, and open the Review page. |
+| `activeTab` | Required by `chrome.tabs.captureVisibleTab` to capture a screenshot of the visible tab when the user records a step. Also lets the extension message the active tab to start and stop recording. |
 | `downloads` | Saves exported manuals (DOCX, PDF, HTML, Markdown) to the user's computer. |
 | `sidePanel` | Shows recording controls in Chrome's side panel. |
 | `identity` | Optional sign-in (OAuth) for Google Gemini and Microsoft Copilot-compatible providers. Only used when the user chooses provider login. |
@@ -94,3 +94,7 @@ Paste into the dashboard:
 2. `npm run build`, then confirm `dist/manifest.json` shows the new version and `dist/icons/` exists.
 3. Smoke test the unpacked `dist` build: record, generate, export.
 4. Choose visibility: Public, Unlisted, or Private (Google Workspace domain only).
+
+## Review history
+
+- **0.2.0 rejected (Use of Permissions, "Purple Potassium"):** the `tabs` permission was requested but unused. The code never reads a tab's `url`, `title` or `favIconUrl`, so `tabs` was removed in 0.2.1. Remaining permissions (`storage`, `unlimitedStorage`, `activeTab`, `downloads`, `sidePanel`, `identity`) were each checked against the code.

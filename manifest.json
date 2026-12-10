@@ -4,7 +4,7 @@
   "description": "Record D365 Finance and Customer Engagement business process steps and export user manuals.",
   "version": "0.2.1",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "unlimitedStorage", "activeTab", "tabs", "downloads", "sidePanel", "identity"],
+  "permissions": ["storage", "unlimitedStorage", "activeTab", "downloads", "sidePanel", "identity"],
   "host_permissions": [
     "*://*.dynamics.com/*",
     "*://*.powerapps.com/*",
