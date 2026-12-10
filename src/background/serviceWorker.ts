@@ -224,6 +224,17 @@ const resolveDraftSessionForExport = async (
   return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
 };
 
+// Draft generation can take many seconds. Save it against freshly read sessions so steps captured
+// or edited while it ran are not overwritten by an older snapshot.
+const saveDraftToLatestSession = async (
+  sessionId: string,
+  draft: ManualDraft
+): Promise<RecordingSession> => {
+  const latestSessions = await storageService.getSessions();
+  const latest = getSessionById(latestSessions, sessionId);
+  return persistSessionUpdate(latestSessions, upsertManualDraft(latest, draft));
+};
+
 const generateDraftAfterStop = async (sessionId: string): Promise<void> => {
   try {
     const settings = await storageService.getSettings();
@@ -232,13 +243,7 @@ const generateDraftAfterStop = async (sessionId: string): Promise<void> => {
       return;
     }
     const draft = await manualGeneratorService.generateDraft(snapshot, settings);
-    // Re-read storage so edits made while the draft was generating are not overwritten.
-    const latestSessions = await storageService.getSessions();
-    const latest = latestSessions.find((item) => item.id === sessionId);
-    if (!latest) {
-      return;
-    }
-    await persistSessionUpdate(latestSessions, upsertManualDraft(latest, draft));
+    await saveDraftToLatestSession(sessionId, draft);
   } catch {
     // The user can still generate the draft manually from Review.
   }
@@ -507,8 +512,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
       const session = getSessionById(sessions, message.payload.sessionId);
       const settings = await storageService.getSettings();
       const draft = await manualGeneratorService.generateDraft(session, settings);
-      const updated = upsertManualDraft(session, draft);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await saveDraftToLatestSession(session.id, draft);
       sendResponse({ ok: true, session: updated });
       return;
     }
@@ -522,8 +526,7 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
         message.payload.sectionId,
         settings
       );
-      const updated = upsertManualDraft(session, draft);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await saveDraftToLatestSession(session.id, draft);
       sendResponse({ ok: true, session: updated });
       return;
     }
