@@ -124,6 +124,20 @@ Enable **AI manual rewrite** in Options, choose a provider, then enter the model
 | Opencode (Go) | set manually: `https://opencode.ai/inference/go/openai/v1/chat/completions` | Requires an OpenCode Go subscription and a Go model ID. |
 | Microsoft Copilot-compatible | none, enter your own | Supports provider login. |
 
+### Provider verification status
+
+| Provider | Status |
+| --- | --- |
+| OpenCode Zen | Verified end to end: endpoint reachable, key accepted. Free models can return HTTP 429 when the free limit is reached. |
+| OpenCode Go | Endpoint reachable and key accepted. The `x-opencode-session` header fix is implemented but not yet confirmed with a successful completion. |
+| OpenAI | Not verified. Standard endpoint and request format. |
+| Anthropic | Not verified. Standard endpoint; sends `x-api-key` and `anthropic-version`. |
+| OpenRouter | Not verified. Standard endpoint and `/models` connection test. |
+| Google Gemini | Not verified. The default `/v1beta/interactions` endpoint is unconfirmed; if it fails, try `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`. |
+| Microsoft Copilot-compatible | No default endpoint; enter your own. |
+
+Default model names for some providers may be retired (for example `gemini-1.5-flash`, `claude-3-5-sonnet-latest`). If a test reports model-not-found, enter a current model ID. Please report failures so defaults can be corrected.
+
 ### Using OpenCode
 
 - **Host permission:** `https://opencode.ai/*` is in `host_permissions`. If you see `blocked by CORS policy ... opencode.ai`, you are running a build without it: rebuild, reload the extension from `dist`, and check `dist/manifest.json`.
