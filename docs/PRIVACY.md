@@ -45,6 +45,15 @@ AI rewrite is **off by default**. When a user turns it on in Options and generat
 - Handling of that data is governed by the chosen provider's own terms and privacy policy.
 - Users can avoid all third-party transfer by leaving AI rewrite disabled. Draft generation, step cleanup and export then run entirely in the browser.
 
+## Optional Microsoft Learn lookup
+
+This is **off by default** and only works when AI rewrite is on. If a user selects "Look up Microsoft Learn" in Options:
+
+- Chrome asks the user for permission to access `learn.microsoft.com`. The permission is optional and can be revoked at any time in Chrome's extension settings.
+- The extension sends the **process name and a few step names** as search text to Microsoft Learn's public search. No screenshots, notes or page URLs are sent. Microsoft's own privacy statement applies to that request.
+- Short result excerpts (title, link, description) are then included in the request to the user's chosen AI provider.
+- The other Microsoft Learn choices, "Off" and "Restrict wording", make no network request at all.
+
 ## Developer access
 
 The extension has no analytics, telemetry or remote servers operated by the developer.

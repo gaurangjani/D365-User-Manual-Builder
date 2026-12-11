@@ -18,7 +18,8 @@ This scaffold implements the core product architecture and **Phases 1-4 baseline
 10. AI authentication modes: API key for all providers, plus provider login for Google Gemini and Microsoft Copilot modes.
 11. Markdown, HTML, Word (DOCX), and PDF export with download.
 12. Export-field toggles (Element, Role, URL) configurable in Options.
-13. Automatic removal of unnecessary recorded steps: a rule-based pass (repeated clicks on the same element) plus optional AI pruning, with a list of removed steps in Review.
+13. Microsoft Learn option (Options > AI): **Off**, **Restrict wording** (tells the AI to use only your recorded steps; nothing is fetched) or **Look up Microsoft Learn** (searches learn.microsoft.com and gives short excerpts to the AI; Chrome asks for permission first). Pages used are listed in Review.
+14. Automatic removal of unnecessary recorded steps: a rule-based pass (repeated clicks on the same element) plus optional AI pruning, with a list of removed steps in Review.
 
 ## Security and privacy defaults
 

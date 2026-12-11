@@ -10,6 +10,7 @@ import type {
   Step
 } from "../models/types";
 import { nowIso } from "../utils/dateUtils";
+import { microsoftDocsService, type DocsReference } from "./microsoftDocsService";
 import { manualQualityService } from "./manualQualityService";
 
 interface GroupedSteps {
@@ -273,7 +274,8 @@ const buildAiPrompt = (
   session: RecordingSession,
   draft: ManualDraft,
   settings: ExtensionSettings,
-  options: GenerateOptions
+  options: GenerateOptions,
+  references: DocsReference[] = []
 ): string => {
   const protectedIds = new Set(session.steps.filter(isProtectedStep).map((step) => `manual-step-${step.id}`));
   const pruneLines = options.pruneSteps
@@ -319,14 +321,22 @@ const buildAiPrompt = (
   };
 
   const docsUrls = parseSourceUrls(settings.microsoftDocsSources);
-  const sourcePolicyLines = settings.enforceMicrosoftDocsOnly
-    ? [
-        "7. Use ONLY information present in the input JSON and the provided Microsoft Docs URLs.",
-        "8. Do not introduce guidance that is not supported by the input or Microsoft Docs URLs.",
-        "9. If a claim is uncertain, keep wording neutral and avoid adding unsupported details.",
-        `Microsoft Docs URLs: ${docsUrls.join(", ")}`
-      ]
-    : [];
+  const sourcePolicyLines =
+    settings.microsoftDocsMode === "restrict"
+      ? [
+          "7. Use ONLY information present in the input JSON. You cannot open web pages, so do not claim to have read any documentation.",
+          "8. Do not introduce guidance that is not supported by the input.",
+          "9. If a claim is uncertain, keep wording neutral and avoid adding unsupported details.",
+          docsUrls.length > 0 ? `Preferred documentation sources (for reference only): ${docsUrls.join(", ")}` : ""
+        ].filter(Boolean)
+      : settings.microsoftDocsMode === "fetch" && references.length > 0
+        ? [
+            "7. Microsoft Learn excerpts are provided below. Use them ONLY to make purpose, why, prerequisites, validation and troubleshooting wording accurate. Never add, remove or reorder steps because of them.",
+            "8. Do not introduce guidance that is not supported by the input or the excerpts. If an excerpt is not clearly relevant, ignore it.",
+            "9. Do not invent URLs and do not quote the excerpts at length.",
+            `Microsoft Learn excerpts: ${JSON.stringify(references)}`
+          ]
+        : [];
 
   const regenerateLines = options.regenerateSectionId
     ? [
@@ -708,6 +718,38 @@ const applyAiPruning = (
   return { sections, removed };
 };
 
+// Looks up Microsoft Learn for the whole process and for the first few sections.
+const lookupReferences = async (
+  session: RecordingSession,
+  draft: ManualDraft,
+  settings: ExtensionSettings
+): Promise<DocsReference[]> => {
+  if (!(await microsoftDocsService.hasAccess())) {
+    throw new Error(
+      "Microsoft Learn lookup is on, but access to learn.microsoft.com was not granted. Re-select it in Options."
+    );
+  }
+  const prefixes = parseSourceUrls(settings.microsoftDocsSources);
+  const base = session.systemType === "D365_CE" ? "Dynamics 365 customer engagement" : "Dynamics 365 finance and operations";
+  const queries = [
+    `${base} ${session.processName}`,
+    ...draft.sections.slice(0, 4).map((section) => {
+      const labels = section.steps.slice(0, 3).map((step) => step.title).join(" ");
+      return `${base} ${labels}`;
+    })
+  ];
+  const results = await Promise.all(queries.map((query) => microsoftDocsService.search(query, prefixes, 3)));
+  const seen = new Set<string>();
+  const unique: DocsReference[] = [];
+  for (const item of results.flat()) {
+    if (!seen.has(item.url)) {
+      seen.add(item.url);
+      unique.push(item);
+    }
+  }
+  return unique.slice(0, 8);
+};
+
 const aiRewriteDraft = async (
   session: RecordingSession,
   draft: ManualDraft,
@@ -718,16 +760,8 @@ const aiRewriteDraft = async (
     return draft;
   }
 
-  if (settings.enforceMicrosoftDocsOnly) {
-    const docsUrls = parseSourceUrls(settings.microsoftDocsSources);
-    if (docsUrls.length === 0) {
-      throw new Error(
-        "Microsoft Docs source policy is enabled but no source URLs are configured in Options."
-      );
-    }
-  }
-
-  const prompt = buildAiPrompt(session, draft, settings, options);
+  const references = settings.microsoftDocsMode === "fetch" ? await lookupReferences(session, draft, settings) : [];
+  const prompt = buildAiPrompt(session, draft, settings, options, references);
   const content = await requestProviderText(settings, prompt, options);
   const parsedSections = parseAiJson(content);
   if (!options.regenerateSectionId) {
@@ -742,6 +776,9 @@ const aiRewriteDraft = async (
     generatedAt: nowIso(),
     generatedWith: "ai",
     removedSteps: [...(draft.removedSteps ?? []), ...removed],
+    ...(references.length > 0
+      ? { docsReferences: references.map((item) => ({ title: item.title, url: item.url })) }
+      : {}),
     sections
   };
   rewritten.qualityIssues = manualQualityService.validateDraft(rewritten);

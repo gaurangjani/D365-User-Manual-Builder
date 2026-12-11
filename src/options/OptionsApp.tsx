@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AiAuthMode, AiProvider, ExtensionSettings, ManualVerbosityMode } from "../models/types";
 import { storageService } from "../services/storageService";
 import { manualGeneratorService } from "../services/manualGeneratorService";
+import { microsoftDocsService } from "../services/microsoftDocsService";
 import { runtimeSendMessage } from "../utils/browserUtils";
 
 type GenericResponse = { ok: boolean; error?: string; expiresAt?: string; message?: string };
@@ -42,12 +43,26 @@ export const OptionsApp = (): JSX.Element => {
     microsoftClientId: "",
     microsoftTenantId: "common",
     microsoftScopes: "https://graph.microsoft.com/User.Read openid profile offline_access",
-    enforceMicrosoftDocsOnly: false,
+    microsoftDocsMode: "off",
     microsoftDocsSources: "https://learn.microsoft.com/dynamics365/"
   });
   const [savedMessage, setSavedMessage] = useState("");
+  const [docsMessage, setDocsMessage] = useState("");
   const [error, setError] = useState("");
   const [connectionMessage, setConnectionMessage] = useState("");
+
+  const chooseDocsMode = async (mode: ExtensionSettings["microsoftDocsMode"]): Promise<void> => {
+    setDocsMessage("");
+    if (mode === "fetch") {
+      // Must run directly from the click so Chrome can show its permission prompt.
+      const granted = await microsoftDocsService.requestAccess();
+      if (!granted) {
+        setDocsMessage("Permission for learn.microsoft.com was not granted, so the setting was not changed.");
+        return;
+      }
+    }
+    setSettings((current) => ({ ...current, microsoftDocsMode: mode }));
+  };
 
   useEffect(() => {
     storageService.getSettings().then(setSettings).catch(() => undefined);
@@ -223,15 +238,41 @@ export const OptionsApp = (): JSX.Element => {
           onChange={(e) => setSettings({ ...settings, aiEndpoint: e.target.value })}
           placeholder="Provider endpoint"
         />
-        <label className="checkbox-row" style={{ marginTop: 10 }}>
-          <input
-            type="checkbox"
-            checked={settings.enforceMicrosoftDocsOnly}
-            onChange={(e) => setSettings({ ...settings, enforceMicrosoftDocsOnly: e.target.checked })}
-          />
-          <span>Restrict generated guidance to Microsoft Docs sources only</span>
-        </label>
-        <label style={{ marginTop: 10, display: "block" }}>Microsoft Docs source URLs</label>
+        <label style={{ marginTop: 14, display: "block", fontWeight: 600 }}>Microsoft Learn</label>
+        <p style={{ margin: "4px 0 8px", fontSize: 12 }}>
+          Only used when AI rewrite is on. Choose how the AI may use Microsoft documentation.
+        </p>
+        {(
+          [
+            ["off", "Off", "No documentation guidance. The AI writes from your recorded steps only."],
+            [
+              "restrict",
+              "Restrict wording (nothing is fetched)",
+              "Tells the AI to use only your recorded steps and not to invent guidance. It does not read any web pages."
+            ],
+            [
+              "fetch",
+              "Look up Microsoft Learn",
+              "Searches learn.microsoft.com for your process and passes short excerpts to the AI to improve accuracy. Needs your permission for learn.microsoft.com. The process name and step names are sent to Microsoft's search."
+            ]
+          ] as const
+        ).map(([value, title, help]) => (
+          <label className="checkbox-row" key={value} style={{ alignItems: "flex-start", marginTop: 6 }}>
+            <input
+              type="radio"
+              name="microsoftDocsMode"
+              checked={settings.microsoftDocsMode === value}
+              onChange={() => void chooseDocsMode(value)}
+            />
+            <span>
+              <strong>{title}</strong>
+              <br />
+              <span style={{ fontSize: 12 }}>{help}</span>
+            </span>
+          </label>
+        ))}
+        {docsMessage ? <p style={{ fontSize: 12 }}>{docsMessage}</p> : null}
+        <label style={{ marginTop: 10, display: "block" }}>Preferred Microsoft Learn URLs</label>
         <textarea
           rows={3}
           value={settings.microsoftDocsSources}

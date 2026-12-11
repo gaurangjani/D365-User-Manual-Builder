@@ -365,6 +365,25 @@ export const ReviewApp = (): JSX.Element => {
               </div>
             </details>
           ) : null}
+          {manualDraft.docsReferences && manualDraft.docsReferences.length > 0 ? (
+            <details className="card">
+              <summary>
+                {manualDraft.docsReferences.length} Microsoft Learn page(s) used to improve this manual
+              </summary>
+              <ul>
+                {manualDraft.docsReferences.map((reference) => (
+                  <li key={reference.url}>
+                    <a href={reference.url} target="_blank" rel="noreferrer noopener">
+                      {reference.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="muted">
+                Excerpts from these pages were given to the AI for wording accuracy. Please check the manual against them.
+              </div>
+            </details>
+          ) : null}
           {manualDraft.sections.map((section) => (
             <div className="card" key={section.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>

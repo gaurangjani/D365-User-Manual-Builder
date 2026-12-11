@@ -1,6 +1,6 @@
 # Chrome Web Store submission pack
 
-Use this when filling in the Chrome Web Store Developer Dashboard. Version: **0.2.2**.
+Use this when filling in the Chrome Web Store Developer Dashboard. Version: **0.3.0**.
 
 ## Package
 
@@ -45,6 +45,7 @@ Record a user's own Dynamics 365 / Power Apps navigation steps with screenshots 
 | `activeTab` | Required by `chrome.tabs.captureVisibleTab` to capture a screenshot of the visible tab when the user records a step. Also lets the extension message the active tab to start and stop recording. |
 | `downloads` | Saves exported manuals (DOCX, PDF, HTML, Markdown) to the user's computer. |
 | `sidePanel` | Shows recording controls in Chrome's side panel. |
+| Optional host permission `https://learn.microsoft.com/*` | Optional and off by default. Requested at runtime only if the user selects "Look up Microsoft Learn" in Options. Used to search Microsoft Learn with the process name and a few step names so the optional AI rewrite can be more accurate. No screenshots or page URLs are sent. |
 | `identity` | Optional sign-in (OAuth) for Google Gemini and Microsoft Copilot-compatible providers. Only used when the user chooses provider login. |
 | Host `*://*.dynamics.com/*`, `*://*.powerapps.com/*` | Content script that detects the page, labels clicked elements and shows the recording badge on D365 pages. |
 | Hosts `api.openai.com`, `api.anthropic.com`, `openrouter.ai`, `generativelanguage.googleapis.com`, `opencode.ai`, `api.opencode.ai`, `*.openai.azure.com` | Calls the AI provider the user selects for the optional AI rewrite. Without these, the browser blocks the request (CORS). |
@@ -61,6 +62,11 @@ Record a user's own Dynamics 365 / Power Apps navigation steps with screenshots 
 - **Homepage / official URL:** `https://d365finance.uk` (the site named in the extension's footer; use your own if different).
 - **Support URL:** `https://github.com/gaurangjani/D365-User-Manual-Builder/issues`
 - **Privacy policy URL:** public link to `docs/PRIVACY.md`, e.g. `https://github.com/gaurangjani/D365-User-Manual-Builder/blob/main/docs/PRIVACY.md` (the repository must be public for reviewers to open it; otherwise host the text elsewhere).
+
+## 0.3.0 update notes
+
+- New optional host permission `learn.microsoft.com` (requested at runtime, not at install, so existing users are not prompted on update).
+- New Options choice "Look up Microsoft Learn". Update the **Privacy practices** tab: mention that, when the user opts in, the process name and step names are sent to Microsoft Learn search.
 
 ## Remote code
 

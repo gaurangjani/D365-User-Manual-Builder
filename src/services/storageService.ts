@@ -26,7 +26,7 @@ const defaultSettings: ExtensionSettings = {
   microsoftClientId: "",
   microsoftTenantId: "common",
   microsoftScopes: "https://graph.microsoft.com/User.Read openid profile offline_access",
-  enforceMicrosoftDocsOnly: false,
+  microsoftDocsMode: "off",
   microsoftDocsSources: "https://learn.microsoft.com/dynamics365/"
 };
 
@@ -147,7 +147,15 @@ export const storageService = {
         typeof stored.microsoftScopes === "string" && stored.microsoftScopes.trim().length > 0
           ? stored.microsoftScopes
           : defaultSettings.microsoftScopes,
-      enforceMicrosoftDocsOnly: Boolean(stored.enforceMicrosoftDocsOnly),
+      // Older versions stored a boolean "restrict to Microsoft Docs" flag.
+      microsoftDocsMode:
+        stored.microsoftDocsMode === "off" ||
+        stored.microsoftDocsMode === "restrict" ||
+        stored.microsoftDocsMode === "fetch"
+          ? stored.microsoftDocsMode
+          : (stored as { enforceMicrosoftDocsOnly?: boolean }).enforceMicrosoftDocsOnly
+            ? "restrict"
+            : "off",
       microsoftDocsSources:
         typeof stored.microsoftDocsSources === "string" && stored.microsoftDocsSources.trim().length > 0
           ? stored.microsoftDocsSources

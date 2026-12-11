@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "D365 Manual Builder",
   "description": "Record D365 Finance and Customer Engagement business process steps and export user manuals.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "unlimitedStorage", "activeTab", "downloads", "sidePanel", "identity"],
   "host_permissions": [
@@ -16,6 +16,7 @@
     "https://api.opencode.ai/*",
     "https://*.openai.azure.com/*"
   ],
+  "optional_host_permissions": ["https://learn.microsoft.com/*"],
   "background": {
     "service_worker": "assets/background.js",
     "type": "module"

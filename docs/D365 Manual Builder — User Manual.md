@@ -135,6 +135,18 @@ If a toggle is disabled, that metadata is not included in export output.
 
 **OpenCode Go (subscription):** endpoint `https://opencode.ai/inference/go/openai/v1/chat/completions`, your Go API key, and a Go model ID from `https://opencode.ai/inference/go/v1/models` (use the plain ID, not `opencode-go/<id>`).
 
+### Microsoft Learn options
+
+Under the AI settings, **Microsoft Learn** has three choices. They only matter when AI rewrite is on.
+
+| Choice | What it does |
+| --- | --- |
+| **Off** (default) | The AI writes from your recorded steps only. |
+| **Restrict wording** | Tells the AI to use only your recorded steps and not invent guidance. Nothing is fetched. |
+| **Look up Microsoft Learn** | Searches learn.microsoft.com using your process name and a few step names, and gives short result excerpts to the AI to improve accuracy. Chrome asks for permission first. The pages used are listed in Review. |
+
+Always check the manual against Microsoft's documentation. The excerpts are search snippets, not full pages.
+
 ## 9. Security and privacy
 
 - Local-first storage (no default external upload).

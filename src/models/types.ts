@@ -95,6 +95,8 @@ export interface ManualSection {
   steps: ManualStep[];
 }
 
+export type MicrosoftDocsMode = "off" | "restrict" | "fetch";
+
 export interface RemovedStep {
   id: string;
   label: string;
@@ -109,6 +111,7 @@ export interface ManualDraft {
   verbosityMode: ManualVerbosityMode;
   qualityIssues: string[];
   removedSteps?: RemovedStep[];
+  docsReferences?: { title: string; url: string }[];
   sections: ManualSection[];
 }
 
@@ -166,7 +169,8 @@ export interface ExtensionSettings {
   microsoftClientId: string;
   microsoftTenantId: string;
   microsoftScopes: string;
-  enforceMicrosoftDocsOnly: boolean;
+  /** off: no docs use. restrict: wording instruction only. fetch: look up Microsoft Learn. */
+  microsoftDocsMode: MicrosoftDocsMode;
   microsoftDocsSources: string;
   openAiApiKey?: string;
   openAiModel?: string;
