@@ -271,7 +271,7 @@ const buildStep = (
     detectedActionType: context.detectedActionType ?? "unknown",
     detectedElementLabel: context.detectedElementLabel ?? "",
     detectedElementRole: context.detectedElementRole ?? "",
-    pageTitle: context.formName ? `${context.pageTitle} - ${context.formName}` : context.pageTitle,
+    pageTitle: [context.pageTitle, context.formName].map((part) => part?.trim()).filter(Boolean).join(" - "),
     sanitisedUrl: sanitiseUrl(context.pageUrl),
     systemType: context.systemType ?? session.systemType,
     timestamp: nowIso(),
@@ -303,7 +303,7 @@ const autoCaptureFromInteraction = async (context: CaptureContext): Promise<void
 
   const eventKey = `${context.detectedActionType}|${context.detectedElementLabel}|${context.pageUrl ?? ""}`;
   const now = Date.now();
-  if (eventKey === lastAutoCaptureKey && now - lastAutoCaptureAt < 1500) {
+  if (eventKey === lastAutoCaptureKey && now - lastAutoCaptureAt < 500) {
     return;
   }
   lastAutoCaptureKey = eventKey;
@@ -314,7 +314,13 @@ const autoCaptureFromInteraction = async (context: CaptureContext): Promise<void
   try {
     screenshotDataUrl = await screenshotService.captureActiveTab();
   } catch {
-    captureWarning = "Screenshot capture failed for this step; text capture was still recorded.";
+    // Chrome limits screenshots to about two per second; wait briefly and try once more.
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      screenshotDataUrl = await screenshotService.captureActiveTab();
+    } catch {
+      captureWarning = "Screenshot capture failed for this step; text capture was still recorded.";
+    }
   }
 
   const step = buildStep(session, context, screenshotDataUrl, settings, undefined, undefined, captureWarning);

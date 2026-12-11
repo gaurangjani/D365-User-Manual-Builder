@@ -57,7 +57,7 @@ The generated draft is section-based and designed for end-user documentation rat
 
 Browsers record every click, including accidental or repeated ones. When **Remove unnecessary steps** is enabled in Options (default), generation:
 
-- Drops clicks on unlabelled elements and repeated clicks on the same element (no AI needed).
+- Drops repeated clicks on the same element (no AI needed).
 - If AI rewrite is enabled, lets the AI also omit steps that add nothing to the process.
 - Never removes a step you edited or that has notes or warnings.
 

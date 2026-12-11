@@ -1,4 +1,9 @@
-import { detectFormName, detectSystemTypeFromDom, getElementLabel } from "./d365ElementDetector";
+import {
+  detectFormName,
+  detectSystemTypeFromDom,
+  getElementLabel,
+  resolveClickTarget
+} from "./d365ElementDetector";
 import { findSensitiveWarnings } from "./sensitiveFieldDetector";
 import type { ActionType } from "../models/types";
 
@@ -12,11 +17,12 @@ let isRecording = false;
 let showRecordingBadge = true;
 let lastInteraction: LastInteraction = null;
 let lastSentAt = 0;
+let lastSentSignature = "";
 
 const recordingBadgeId = "d365-manual-builder-recording-badge";
 
 const getRole = (target: EventTarget | null): string => {
-  const el = target as HTMLElement | null;
+  const el = resolveClickTarget(target as Element | null) as HTMLElement | null;
   if (!el) {
     return "";
   }
@@ -35,10 +41,14 @@ const updateLastInteraction = (target: EventTarget | null, actionType: ActionTyp
   };
   lastInteraction = interaction;
 
+  // Only drop the same event firing twice for one user action (for example click then change on
+  // the same control). A different control clicked quickly is a real step and must be kept.
   const now = Date.now();
-  if (now - lastSentAt < 900) {
+  const signature = `${interaction.actionType}|${interaction.elementLabel}|${interaction.elementRole}`;
+  if (signature === lastSentSignature && now - lastSentAt < 400) {
     return;
   }
+  lastSentSignature = signature;
   lastSentAt = now;
 
   void chrome.runtime.sendMessage({

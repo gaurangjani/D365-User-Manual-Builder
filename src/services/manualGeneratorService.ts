@@ -203,9 +203,8 @@ const pruneObviousNoise = (session: RecordingSession): { session: RecordingSessi
     const previous = kept[kept.length - 1];
     let reason = "";
     if (!isProtectedStep(step) && step.detectedActionType === "click") {
-      if (!label) {
-        reason = "Click did not match a named button, link or field";
-      } else if (
+      if (
+        label &&
         previous &&
         previous.detectedActionType === "click" &&
         previous.detectedElementLabel.trim().toLowerCase() === label &&
