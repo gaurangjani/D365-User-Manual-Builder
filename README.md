@@ -179,3 +179,7 @@ Project documentation is maintained in [`docs/`](docs):
 - [Privacy Statement](docs/PRIVACY.md)
 - [Security Policy](docs/SECURITY.md)
 - [Chrome Web Store submission pack](docs/STORE_LISTING.md)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

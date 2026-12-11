@@ -2,6 +2,7 @@
   "name": "d365-manual-builder",
   "version": "0.2.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Enterprise-safe Chrome extension for recording D365 process manuals",
   "scripts": {
