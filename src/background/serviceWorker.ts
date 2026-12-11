@@ -210,18 +210,54 @@ const upsertManualDraft = (session: RecordingSession, manualDraft: ManualDraft):
   updatedAt: nowIso()
 });
 
+// Exports use the draft the user already reviewed and edited. A draft is generated only when none
+// exists yet, so an export never replaces the user's edits with a fresh AI draft.
 const resolveDraftSessionForExport = async (
   session: RecordingSession,
   settings: ExtensionSettings
 ): Promise<RecordingSession> => {
-  if (settings.enableAiManualRewrite) {
-    // AI-first policy: always try to regenerate latest AI draft before export.
-    return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
-  }
   if (session.manualDraft) {
     return session;
   }
   return upsertManualDraft(session, await manualGeneratorService.generateDraft(session, settings));
+};
+
+// Records an export against the freshly read session, so anything captured or edited while the
+// export ran is kept. A draft generated for this export is saved only if none exists by now.
+const recordExport = async (
+  sessionId: string,
+  generatedDraft: ManualDraft | undefined,
+  format: "markdown" | "html" | "docx" | "pdf",
+  filename: string
+): Promise<RecordingSession> => {
+  const latestSessions = await storageService.getSessions();
+  const latest = getSessionById(latestSessions, sessionId);
+  const base = !latest.manualDraft && generatedDraft ? upsertManualDraft(latest, generatedDraft) : latest;
+  return persistSessionUpdate(latestSessions, withExportHistory(base, format, filename));
+};
+
+const runExport = async (
+  sessionId: string,
+  format: "markdown" | "html" | "docx" | "pdf",
+  extension: string,
+  build: (session: RecordingSession, options: ExportOptions) => Promise<Blob | string>
+): Promise<RecordingSession> => {
+  const sessions = await storageService.getSessions();
+  const session = getSessionById(sessions, sessionId);
+  const settings = await storageService.getSettings();
+  const draftSession = await resolveDraftSessionForExport(session, settings);
+  const content = await build(draftSession, getExportOptionsFromSettings(settings));
+  const filename = `${session.title || "d365-manual"}.${extension}`;
+  if (typeof content === "string") {
+    await downloadText(
+      filename,
+      content,
+      format === "html" ? "text/html;charset=utf-8" : "text/markdown;charset=utf-8"
+    );
+  } else {
+    await downloadBlob(filename, content);
+  }
+  return recordExport(sessionId, session.manualDraft ? undefined : draftSession.manualDraft, format, filename);
 };
 
 // Draft generation can take many seconds. Save it against freshly read sessions so steps captured
@@ -547,57 +583,33 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
     }
 
     if (message.type === "EXPORT_MARKDOWN") {
-      const sessions = await storageService.getSessions();
-      const session = getSessionById(sessions, message.payload.sessionId);
-      const settings = await storageService.getSettings();
-      const draftSession = await resolveDraftSessionForExport(session, settings);
-      const markdown = exportSessionToMarkdown(draftSession, getExportOptionsFromSettings(settings));
-      const filename = `${session.title || "d365-manual"}.md`;
-      await downloadText(filename, markdown, "text/markdown;charset=utf-8");
-      const updated = withExportHistory(draftSession, "markdown", filename);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await runExport(message.payload.sessionId, "markdown", "md", async (session, options) =>
+        exportSessionToMarkdown(session, options)
+      );
       sendResponse({ ok: true, session: updated });
       return;
     }
 
     if (message.type === "EXPORT_HTML") {
-      const sessions = await storageService.getSessions();
-      const session = getSessionById(sessions, message.payload.sessionId);
-      const settings = await storageService.getSettings();
-      const draftSession = await resolveDraftSessionForExport(session, settings);
-      const html = exportSessionToHtml(draftSession, getExportOptionsFromSettings(settings));
-      const filename = `${session.title || "d365-manual"}.html`;
-      await downloadText(filename, html, "text/html;charset=utf-8");
-      const updated = withExportHistory(draftSession, "html", filename);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await runExport(message.payload.sessionId, "html", "html", async (session, options) =>
+        exportSessionToHtml(session, options)
+      );
       sendResponse({ ok: true, session: updated });
       return;
     }
 
     if (message.type === "EXPORT_DOCX") {
-      const sessions = await storageService.getSessions();
-      const session = getSessionById(sessions, message.payload.sessionId);
-      const settings = await storageService.getSettings();
-      const draftSession = await resolveDraftSessionForExport(session, settings);
-      const blob = await exportSessionToDocxBlob(draftSession, getExportOptionsFromSettings(settings));
-      const filename = `${session.title || "d365-manual"}.docx`;
-      await downloadBlob(filename, blob);
-      const updated = withExportHistory(draftSession, "docx", filename);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await runExport(message.payload.sessionId, "docx", "docx", (session, options) =>
+        exportSessionToDocxBlob(session, options)
+      );
       sendResponse({ ok: true, session: updated });
       return;
     }
 
     if (message.type === "EXPORT_PDF") {
-      const sessions = await storageService.getSessions();
-      const session = getSessionById(sessions, message.payload.sessionId);
-      const settings = await storageService.getSettings();
-      const draftSession = await resolveDraftSessionForExport(session, settings);
-      const blob = await exportSessionToPdfBlob(draftSession, getExportOptionsFromSettings(settings));
-      const filename = `${session.title || "d365-manual"}.pdf`;
-      await downloadBlob(filename, blob);
-      const updated = withExportHistory(draftSession, "pdf", filename);
-      await persistSessionUpdate(sessions, updated);
+      const updated = await runExport(message.payload.sessionId, "pdf", "pdf", (session, options) =>
+        exportSessionToPdfBlob(session, options)
+      );
       sendResponse({ ok: true, session: updated });
       return;
     }
