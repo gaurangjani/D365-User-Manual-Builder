@@ -150,7 +150,7 @@ Default model names for some providers may be retired (for example `gemini-1.5-f
 When **Remove unnecessary steps** is on (default, in Options), manual generation filters recording noise:
 
 1. **Rule-based pass (no AI):** drops clicks on unlabelled elements and repeated clicks on the same element on the same page.
-2. **AI pass (only when AI rewrite is enabled):** the model may omit steps that add nothing, such as accidental clicks, focus/hover noise or redundant navigation. It must keep steps that open a menu or dialog that a later step needs.
+2. **AI pass (only when AI rewrite is enabled):** the model may omit only clearly accidental clicks and focus/hover noise. It is told to keep navigation steps (workspace, menu, tab or page names such as Setup or Warehouse), steps that open a menu or dialog a later step needs, and anything needed for the walkthrough to stay followable from the home page.
 3. **Safeguards:** steps you edited or that have notes or warnings are never removed. If the AI removes a protected step, every step, or more than half of the steps, its result is rejected and the template draft is used instead, with a note explaining why. Remaining steps are renumbered.
 4. **Visibility:** Review shows a collapsible list of removed steps with the reason and whether a rule or the AI removed them. There is no per-step restore button; turn the setting off and regenerate to keep every step. **Regenerate Section** never removes steps.
 

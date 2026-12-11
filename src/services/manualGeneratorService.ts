@@ -200,7 +200,7 @@ const pruneObviousNoise = (session: RecordingSession): { session: RecordingSessi
     let reason = "";
     if (!isProtectedStep(step) && step.detectedActionType === "click") {
       if (!label) {
-        reason = "Click on an unlabelled element";
+        reason = "Click did not match a named button, link or field";
       } else if (
         previous &&
         previous.detectedActionType === "click" &&
@@ -275,9 +275,12 @@ const buildAiPrompt = (
   const protectedIds = new Set(session.steps.filter(isProtectedStep).map((step) => `manual-step-${step.id}`));
   const pruneLines = options.pruneSteps
     ? [
-        "P1. You may OMIT steps that add nothing to the business process: accidental or repeated clicks, clicks on non-actionable areas, focus/hover noise, and navigation that a later step makes redundant.",
+        "P1. You may OMIT only steps that are clearly accidental noise: exact duplicate or repeated clicks, clicks on non-actionable areas (blank space, headings, labels), and focus/hover noise. When in doubt, KEEP the step.",
         "P2. Never omit a step marked protected:true. Never invent steps. Keep remaining steps in their original order.",
-        "P3. Do not omit a step that opens a menu, dropdown, dialog or tab that a later step depends on."
+        "P3. Do not omit a step that opens a menu, dropdown, dialog or tab that a later step depends on.",
+        "P4. Do not omit navigation steps (workspace, module, menu group, tile, tab or page names such as Setup, Warehouse or Settings). Users follow the manual by retracing these clicks. A navigation step is kept even when a later step reaches the same page, and especially when its name appears in the section title or the process name.",
+        "P5. Each section must still read as a complete walkthrough: a reader starting from the home page must be able to reach the first remaining step using only the steps you keep. If omitting a step would break that path, keep it.",
+        "P6. Omit steps sparingly. Typically only a small minority of steps are noise; if you are removing more than about a quarter of a section, re-check and restore anything that could be navigation."
       ]
     : [];
   const source = {
