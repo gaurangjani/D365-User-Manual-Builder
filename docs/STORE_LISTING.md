@@ -11,7 +11,7 @@ npm run build
 
 Zip the **contents** of `dist/` (so `manifest.json` is at the zip root). Do not zip the repository.
 
-PowerShell: `Compress-Archive -Path dist\* -DestinationPath d365-manual-builder-0.2.2.zip`
+PowerShell: `Compress-Archive -Path dist\* -DestinationPath d365-manual-builder-0.3.0.zip`
 
 ## Listing text
 
@@ -25,9 +25,9 @@ D365 Manual Builder helps functional consultants, trainers and business users do
 
 - Record steps while you work in Dynamics 365 (you start and stop recording; nothing is captured silently).
 - Automatic screenshots with redaction tools to hide sensitive data.
-- Unnecessary clicks (duplicates, empty clicks) are removed automatically.
+- Repeated clicks are removed automatically, and the optional AI pass can drop accidental clicks while keeping navigation steps.
 - Review and edit every section: purpose, why it matters, instructions, notes, validation.
-- Optional AI rewrite turns raw steps into business-style manual text using your own provider key (OpenAI, Anthropic, OpenRouter, Google Gemini, OpenCode). Off by default.
+- Optional AI rewrite turns raw steps into business-style manual text using your own provider key (OpenAI, Anthropic, OpenRouter, Google Gemini, OpenCode). Off by default. Optionally look up Microsoft Learn to improve accuracy.
 - Export to Word (DOCX), PDF, HTML or Markdown.
 - Local-first: recordings stay in your browser unless you enable AI rewrite.
 
