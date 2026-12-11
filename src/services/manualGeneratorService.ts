@@ -169,19 +169,23 @@ const mapVerbosity = (mode: ManualVerbosityMode): { summarySuffix: string; inclu
   }
 };
 
+// Groups only CONSECUTIVE steps that share a page title, so the manual always follows the order in
+// which the steps were recorded. D365 is a single-page app: the tab title often stays the same (or
+// lags behind) while dialogs open and close, so merging non-adjacent steps by title would pull
+// later steps ahead of earlier ones.
 const groupSteps = (session: RecordingSession): GroupedSteps[] => {
-  const groups = new Map<string, GroupedSteps>();
+  const groups: GroupedSteps[] = [];
   for (const step of session.steps) {
     const baseTitle = safeText(step.pageTitle, step.detectedElementLabel);
     const key = baseTitle.toLowerCase();
-    const existing = groups.get(key);
-    if (!existing) {
-      groups.set(key, { key, title: baseTitle, steps: [step] });
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.steps.push(step);
       continue;
     }
-    existing.steps.push(step);
+    groups.push({ key, title: baseTitle, steps: [step] });
   }
-  return Array.from(groups.values());
+  return groups;
 };
 
 const isProtectedStep = (step: Step): boolean =>
@@ -226,11 +230,11 @@ const pruneObviousNoise = (session: RecordingSession): { session: RecordingSessi
 const buildTemplateDraft = (session: RecordingSession, mode: ManualVerbosityMode): ManualDraft => {
   const grouped = groupSteps(session);
   const verbosity = mapVerbosity(mode);
-  const sections: ManualSection[] = grouped.map((group) => {
+  const sections: ManualSection[] = grouped.map((group, groupIndex) => {
     const sectionTitle = buildSectionTitle(group);
     const steps = group.steps.map((step, index) => buildManualStep(step, index, session.processName));
     return {
-      id: `manual-section-${group.key.replaceAll(/[^a-z0-9]+/gi, "-")}`,
+      id: `manual-section-${groupIndex + 1}-${group.key.replaceAll(/[^a-z0-9]+/gi, "-")}`,
       title: sectionTitle,
       summary: `This section explains how to complete "${sectionTitle}" in D365. ${verbosity.summarySuffix}`,
       purpose: `Help users complete ${sectionTitle} accurately.`,
@@ -342,6 +346,10 @@ const buildAiPrompt = (
     "4. For each step include: id, stepNumber, title, purpose, instruction, expectedOutcome, whyItMatters, notes, warnings, sourceStepIds.",
     "5. Avoid coordinates, selectors, technical DOM terms.",
     "6. Ensure every section and step has clear why/purpose language.",
+    "6a. Keep steps in EXACTLY the input order, within and across sections. Never reorder, merge, split or invent steps.",
+    "6b. Each output step must have exactly one entry in sourceStepIds: the single recorded step it describes. Never reuse a sourceStepId, and never add a step (such as 'review the notice') that has no recorded source step.",
+    "6c. Describe only what the step's own title and instruction state (the element that was clicked). Do not infer destinations, later steps or outcomes that are not in the input, and do not rewrite the target element's name.",
+    "6d. Section titles in the input come from the browser tab title, which lags behind on single-page apps and can be wrong. Retitle each section to describe what its steps actually do, using the step names.",
     ...sourcePolicyLines,
     ...regenerateLines,
     ...pruneLines,
@@ -638,6 +646,29 @@ const readResponseContent = async (
 const sourceIdOf = (step: ManualStep): string[] =>
   step.sourceStepIds?.length ? step.sourceStepIds : [step.id.replace(/^manual-step-/, "")];
 
+// Rejects AI output that reorders, duplicates or invents steps, which would leave screenshots and
+// descriptions out of step with what was actually recorded.
+const assertAiKeptRecordedOrder = (draft: ManualDraft, aiSections: ManualSection[]): void => {
+  const original = draft.sections.flatMap((section) => section.steps.flatMap(sourceIdOf));
+  const originalIndex = new Map(original.map((id, index) => [id, index]));
+  const seen = new Set<string>();
+  let lastIndex = -1;
+  for (const id of aiSections.flatMap((section) => section.steps.flatMap(sourceIdOf))) {
+    const index = originalIndex.get(id);
+    if (index === undefined) {
+      throw new Error("AI added a step that was not recorded.");
+    }
+    if (seen.has(id)) {
+      throw new Error("AI reused a recorded step more than once.");
+    }
+    if (index < lastIndex) {
+      throw new Error("AI changed the order of the recorded steps.");
+    }
+    seen.add(id);
+    lastIndex = index;
+  }
+};
+
 // Works out which steps the AI dropped, enforces safety limits, and renumbers what is left.
 const applyAiPruning = (
   draft: ManualDraft,
@@ -700,6 +731,9 @@ const aiRewriteDraft = async (
   const prompt = buildAiPrompt(session, draft, settings, options);
   const content = await requestProviderText(settings, prompt, options);
   const parsedSections = parseAiJson(content);
+  if (!options.regenerateSectionId) {
+    assertAiKeptRecordedOrder(draft, parsedSections);
+  }
   const { sections, removed } = options.pruneSteps
     ? applyAiPruning(draft, parsedSections, session)
     : { sections: parsedSections, removed: [] as RemovedStep[] };

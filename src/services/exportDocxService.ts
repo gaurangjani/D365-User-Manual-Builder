@@ -22,6 +22,30 @@ const base64ToUint8Array = (dataUrl: string): Uint8Array => {
   return bytes;
 };
 
+const MAX_IMAGE_WIDTH = 520;
+
+// Reads the PNG header so screenshots keep their real aspect ratio instead of being squashed.
+const imageRunOptions = (dataUrl: string): {
+  type: "png" | "jpg";
+  data: Uint8Array;
+  transformation: { width: number; height: number };
+} => {
+  const data = base64ToUint8Array(dataUrl);
+  const isPng = dataUrl.startsWith("data:image/png");
+  let width = MAX_IMAGE_WIDTH;
+  let height = 300;
+  if (isPng && data.length > 24) {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const w = view.getUint32(16);
+    const h = view.getUint32(20);
+    if (w > 0 && h > 0) {
+      width = Math.min(MAX_IMAGE_WIDTH, w);
+      height = Math.round((width * h) / w);
+    }
+  }
+  return { type: isPng ? "png" : "jpg", data, transformation: { width, height } };
+};
+
 const defaultOptions: ExportOptions = {
   includeScreenshots: true,
   includeNotes: true,
@@ -74,10 +98,7 @@ const createStepParagraphs = (step: Step, options: ExportOptions): Paragraph[] =
     paragraphs.push(
       new Paragraph({
         children: [
-          new ImageRun({
-            data: base64ToUint8Array(step.screenshotDataUrl),
-            transformation: { width: 520, height: 300 }
-          })
+          new ImageRun(imageRunOptions(step.screenshotDataUrl))
         ]
       })
     );
@@ -157,10 +178,7 @@ export const exportSessionToDocxBlob = async (
             createLabeledParagraph("Screenshot", "Captured evidence"),
             new Paragraph({
               children: [
-                new ImageRun({
-                  data: base64ToUint8Array(screenshotDataUrl),
-                  transformation: { width: 520, height: 300 }
-                })
+                new ImageRun(imageRunOptions(screenshotDataUrl))
               ]
             })
           );
