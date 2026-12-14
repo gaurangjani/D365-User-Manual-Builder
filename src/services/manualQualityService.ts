@@ -3,7 +3,7 @@ import type { ManualDraft, ManualSection, ManualStep } from "../models/types";
 const hasValue = (value: string): boolean => value.trim().length > 0;
 
 const scriptLikePattern =
-  /\b(click|press|tab key|coordinate|selector|css|xpath|pixel|x\s*:\s*\d+|y\s*:\s*\d+)\b/i;
+  /\b(tab key|coordinate|selector|css|xpath|pixel|x\s*:\s*\d+|y\s*:\s*\d+)\b/i;
 
 const validateStep = (step: ManualStep, sectionTitle: string): string[] => {
   const issues: string[] = [];
