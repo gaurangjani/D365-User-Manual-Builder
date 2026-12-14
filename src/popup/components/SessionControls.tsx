@@ -13,6 +13,7 @@ interface SessionControlsProps {
   onExportPdf: () => Promise<void>;
   onDelete: () => Promise<void>;
   onOpenReview: () => void;
+  onOpenSidePanel: () => void;
 }
 
 export const SessionControls = ({
@@ -27,7 +28,8 @@ export const SessionControls = ({
   onExportDocx,
   onExportPdf,
   onDelete,
-  onOpenReview
+  onOpenReview,
+  onOpenSidePanel
 }: SessionControlsProps): JSX.Element => {
   const isRecording = session.status === "recording";
   const isPaused = session.status === "paused";
@@ -56,6 +58,7 @@ export const SessionControls = ({
         <button onClick={onGenerateManual} disabled={session.steps.length === 0}>
           Generate Manual Draft
         </button>
+        <button onClick={onOpenSidePanel}>Show Steps in Sidebar</button>
         <button onClick={onOpenReview} disabled={session.steps.length === 0}>
           Review Manual
         </button>

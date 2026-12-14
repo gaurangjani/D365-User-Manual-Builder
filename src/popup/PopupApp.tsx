@@ -106,6 +106,14 @@ export const PopupApp = (): JSX.Element => {
     setSession(null);
   };
 
+  const openSidePanel = (): void => {
+    chrome.windows
+      .getCurrent()
+      .then((win) => chrome.sidePanel.open({ windowId: win.id as number }))
+      .then(() => window.close())
+      .catch((err: Error) => handleError(err.message));
+  };
+
   const openReview = (): void => {
     chrome.tabs.create({ url: chrome.runtime.getURL("review.html") });
   };
@@ -128,6 +136,7 @@ export const PopupApp = (): JSX.Element => {
           onStop={() => updateSession("STOP_RECORDING")}
           onGenerateManual={() => updateSession("GENERATE_MANUAL_DRAFT")}
           onOpenReview={openReview}
+          onOpenSidePanel={openSidePanel}
           onExportMarkdown={() => exportFormat("EXPORT_MARKDOWN")}
           onExportHtml={() => exportFormat("EXPORT_HTML")}
           onExportDocx={() => exportFormat("EXPORT_DOCX")}
