@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ProgressBanner } from "../utils/ProgressBanner";
+import { useBusy } from "../utils/useBusy";
 import type { ManualDraft, ManualSection, ManualStep, RecordingSession, Step } from "../models/types";
 import { applyScreenshotEditsToDataUrl } from "../services/redactionService";
 import { runtimeSendMessage } from "../utils/browserUtils";
@@ -13,6 +15,7 @@ export const ReviewApp = (): JSX.Element => {
   const [drafts, setDrafts] = useState<Record<string, StepDraft>>({});
   const [manualDraft, setManualDraft] = useState<ManualDraft | null>(null);
   const [error, setError] = useState("");
+  const { busyLabel, isBusy, run } = useBusy();
   const [regenerateNotice, setRegenerateNotice] = useState("");
 
   const refresh = async (): Promise<void> => {
@@ -176,10 +179,12 @@ export const ReviewApp = (): JSX.Element => {
     if (!session) {
       return;
     }
-    const response = await runtimeSendMessage<SessionResponse>({
-      type,
-      payload: { sessionId: session.id }
-    });
+    const response = await run("Exporting the manual", () =>
+      runtimeSendMessage<SessionResponse>({
+        type,
+        payload: { sessionId: session.id }
+      })
+    );
     if (!response.ok) {
       setError(response.error ?? "Export failed.");
       return;
@@ -192,10 +197,12 @@ export const ReviewApp = (): JSX.Element => {
       return;
     }
     setRegenerateNotice("");
-    const response = await runtimeSendMessage<SessionResponse>({
-      type: "GENERATE_MANUAL_DRAFT",
-      payload: { sessionId: session.id }
-    });
+    const response = await run("Generating the manual draft", () =>
+      runtimeSendMessage<SessionResponse>({
+        type: "GENERATE_MANUAL_DRAFT",
+        payload: { sessionId: session.id }
+      })
+    );
     if (!response.ok) {
       setError(response.error ?? "Failed to generate manual draft.");
       return;
@@ -269,10 +276,12 @@ export const ReviewApp = (): JSX.Element => {
     setRegenerateNotice("");
     const previousSection = manualDraft?.sections.find((section) => section.id === sectionId);
     const previousSnapshot = previousSection ? JSON.stringify(previousSection) : "";
-    const response = await runtimeSendMessage<SessionResponse>({
-      type: "REGENERATE_MANUAL_SECTION",
-      payload: { sessionId: session.id, sectionId }
-    });
+    const response = await run("Regenerating the section", () =>
+      runtimeSendMessage<SessionResponse>({
+        type: "REGENERATE_MANUAL_SECTION",
+        payload: { sessionId: session.id, sectionId }
+      })
+    );
     if (!response.ok) {
       setError(response.error ?? "Failed to regenerate section.");
       return;
@@ -313,21 +322,24 @@ export const ReviewApp = (): JSX.Element => {
           <span className="pill">Updated {new Date(session.updatedAt).toLocaleDateString()}</span>
         </div>
       </div>
+      <div className="progress-sticky">
+        <ProgressBanner label={busyLabel} />
+      </div>
       <div className="card">
         <div className="row">
-          <button onClick={generateManual} disabled={session.steps.length === 0}>
+          <button onClick={generateManual} disabled={session.steps.length === 0 || isBusy}>
             Generate Manual Draft
           </button>
-          <button onClick={() => exportFormat("EXPORT_MARKDOWN")} disabled={session.steps.length === 0}>
+          <button onClick={() => exportFormat("EXPORT_MARKDOWN")} disabled={session.steps.length === 0 || isBusy}>
             Export Markdown
           </button>
-          <button onClick={() => exportFormat("EXPORT_HTML")} disabled={session.steps.length === 0}>
+          <button onClick={() => exportFormat("EXPORT_HTML")} disabled={session.steps.length === 0 || isBusy}>
             Export HTML
           </button>
-          <button onClick={() => exportFormat("EXPORT_DOCX")} disabled={session.steps.length === 0}>
+          <button onClick={() => exportFormat("EXPORT_DOCX")} disabled={session.steps.length === 0 || isBusy}>
             Export Word
           </button>
-          <button onClick={() => exportFormat("EXPORT_PDF")} disabled={session.steps.length === 0}>
+          <button onClick={() => exportFormat("EXPORT_PDF")} disabled={session.steps.length === 0 || isBusy}>
             Export PDF
           </button>
         </div>
@@ -388,7 +400,7 @@ export const ReviewApp = (): JSX.Element => {
             <div className="card" key={section.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <h4 style={{ margin: 0 }}>{section.title}</h4>
-                <button onClick={() => regenerateSection(section.id)}>Regenerate Section</button>
+                <button onClick={() => regenerateSection(section.id)} disabled={isBusy}>Regenerate Section</button>
               </div>
               <label style={{ marginTop: 8, display: "block" }}>Title</label>
               <input

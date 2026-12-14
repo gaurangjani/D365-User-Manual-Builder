@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ProgressBanner } from "../utils/ProgressBanner";
+import { useBusy } from "../utils/useBusy";
 import type { AiAuthMode, AiProvider, ExtensionSettings, ManualVerbosityMode } from "../models/types";
 import { storageService } from "../services/storageService";
 import { manualGeneratorService } from "../services/manualGeneratorService";
@@ -21,6 +23,7 @@ const supportsProviderLogin = (provider: AiProvider): boolean =>
 
 export const OptionsApp = (): JSX.Element => {
   const currentYear = new Date().getFullYear();
+  const { busyLabel, isBusy, run } = useBusy();
   const [settings, setSettings] = useState<ExtensionSettings>({
     assistedCapture: true,
     showRecordingBadge: true,
@@ -99,7 +102,9 @@ export const OptionsApp = (): JSX.Element => {
   const loginProvider = async (): Promise<void> => {
     setError("");
     await storageService.saveSettings(settings);
-    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGIN" });
+    const response = await run("Signing in to the AI provider", () =>
+      runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGIN" })
+    );
     if (!response.ok) {
       setError(response.error ?? "Provider login failed.");
       return;
@@ -111,7 +116,9 @@ export const OptionsApp = (): JSX.Element => {
 
   const logoutProvider = async (): Promise<void> => {
     setError("");
-    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGOUT" });
+    const response = await run("Signing out", () =>
+      runtimeSendMessage<GenericResponse>({ type: "AI_PROVIDER_LOGOUT" })
+    );
     if (!response.ok) {
       setError(response.error ?? "Provider logout failed.");
       return;
@@ -125,7 +132,9 @@ export const OptionsApp = (): JSX.Element => {
     setError("");
     setConnectionMessage("");
     await storageService.saveSettings(settings);
-    const response = await runtimeSendMessage<GenericResponse>({ type: "AI_TEST_PROVIDER_CONNECTION" });
+    const response = await run("Testing the provider connection", () =>
+      runtimeSendMessage<GenericResponse>({ type: "AI_TEST_PROVIDER_CONNECTION" })
+    );
     if (!response.ok) {
       setError(response.error ?? "Connection test failed.");
       return;
@@ -138,6 +147,9 @@ export const OptionsApp = (): JSX.Element => {
       <div className="card">
         <h2>D365 Manual Builder - Options</h2>
         <p className="muted">No telemetry upload. No credential capture. Local-first storage.</p>
+      </div>
+      <div className="progress-sticky">
+        <ProgressBanner label={busyLabel} />
       </div>
       <div className="card">
         <label className="checkbox-row">
@@ -331,10 +343,10 @@ export const OptionsApp = (): JSX.Element => {
               </>
             ) : null}
             <div className="row" style={{ marginTop: 10 }}>
-              <button onClick={loginProvider} disabled={!supportsProviderLogin(settings.aiProvider)}>
+              <button onClick={loginProvider} disabled={!supportsProviderLogin(settings.aiProvider) || isBusy}>
                 Sign in with provider
               </button>
-              <button onClick={logoutProvider}>Sign out</button>
+              <button onClick={logoutProvider} disabled={isBusy}>Sign out</button>
             </div>
             <p className="muted" style={{ marginBottom: 0 }}>
               {settings.aiAccessToken
@@ -344,7 +356,7 @@ export const OptionsApp = (): JSX.Element => {
           </>
         )}
         <div className="row" style={{ marginTop: 10 }}>
-          <button onClick={testProviderConnection}>Test Provider Connection</button>
+          <button onClick={testProviderConnection} disabled={isBusy}>Test Provider Connection</button>
         </div>
         {connectionMessage ? <p className="muted">{connectionMessage}</p> : null}
       </div>

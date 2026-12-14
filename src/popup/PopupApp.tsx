@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { RecordingSession, SystemType } from "../models/types";
 import { runtimeSendMessage } from "../utils/browserUtils";
+import { ProgressBanner } from "../utils/ProgressBanner";
+import { useBusy } from "../utils/useBusy";
 import { SessionControls } from "./components/SessionControls";
 import { SessionForm } from "./components/SessionForm";
 
@@ -10,6 +12,7 @@ export const PopupApp = (): JSX.Element => {
   const currentYear = new Date().getFullYear();
   const [session, setSession] = useState<RecordingSession | null>(null);
   const [error, setError] = useState("");
+  const { busyLabel, isBusy, run } = useBusy();
 
   const refresh = async (): Promise<void> => {
     const response = await runtimeSendMessage<{ ok: boolean; session: RecordingSession | null }>({
@@ -30,10 +33,12 @@ export const PopupApp = (): JSX.Element => {
     systemType: SystemType;
     environmentName: string;
   }): Promise<void> => {
-    const response = await runtimeSendMessage<SessionResponse>({
-      type: "CREATE_SESSION",
-      payload: input
-    });
+    const response = await run("Creating the session", () =>
+      runtimeSendMessage<SessionResponse>({
+        type: "CREATE_SESSION",
+        payload: input
+      })
+    );
     if (!response.ok || !response.session) {
       handleError(response.error ?? "Failed to create session.");
       return;
@@ -42,14 +47,24 @@ export const PopupApp = (): JSX.Element => {
     setError("");
   };
 
+  const actionLabels: Record<string, string> = {
+    START_RECORDING: "Starting recording",
+    PAUSE_RECORDING: "Pausing recording",
+    RESUME_RECORDING: "Resuming recording",
+    STOP_RECORDING: "Stopping and building the manual draft",
+    GENERATE_MANUAL_DRAFT: "Generating the manual draft"
+  };
+
   const updateSession = async (type: string): Promise<void> => {
     if (!session) {
       return;
     }
-    const response = await runtimeSendMessage<SessionResponse>({
-      type,
-      payload: { sessionId: session.id }
-    });
+    const response = await run(actionLabels[type] ?? "Working", () =>
+      runtimeSendMessage<SessionResponse>({
+        type,
+        payload: { sessionId: session.id }
+      })
+    );
     if (!response.ok || !response.session) {
       handleError(response.error ?? "Action failed.");
       return;
@@ -63,10 +78,12 @@ export const PopupApp = (): JSX.Element => {
     if (!session) {
       return;
     }
-    const response = await runtimeSendMessage<{ ok: boolean; error?: string }>({
-      type,
-      payload: { sessionId: session.id }
-    });
+    const response = await run("Exporting the manual", () =>
+      runtimeSendMessage<{ ok: boolean; error?: string }>({
+        type,
+        payload: { sessionId: session.id }
+      })
+    );
     if (!response.ok) {
       handleError(response.error ?? "Export failed.");
     }
@@ -76,10 +93,12 @@ export const PopupApp = (): JSX.Element => {
     if (!session) {
       return;
     }
-    const response = await runtimeSendMessage<{ ok: boolean; error?: string }>({
-      type: "DELETE_SESSION",
-      payload: { sessionId: session.id }
-    });
+    const response = await run("Deleting the session", () =>
+      runtimeSendMessage<{ ok: boolean; error?: string }>({
+        type: "DELETE_SESSION",
+        payload: { sessionId: session.id }
+      })
+    );
     if (!response.ok) {
       handleError(response.error ?? "Delete failed.");
       return;
@@ -96,6 +115,8 @@ export const PopupApp = (): JSX.Element => {
       <h2>D365 Manual Builder</h2>
       <p className="muted">Auto-capture runs while recording. Data is stored locally by default.</p>
       {error ? <div className="card danger">{error}</div> : null}
+      <ProgressBanner label={busyLabel} />
+      <fieldset className="busy-lock" disabled={isBusy}>
       {!session ? (
         <SessionForm onCreate={createSession} />
       ) : (
@@ -114,6 +135,7 @@ export const PopupApp = (): JSX.Element => {
           onDelete={deleteSession}
         />
       )}
+      </fieldset>
       <p className="page-footer" style={{ marginTop: 8 }}>
         Crafted by{" "}
         <a href="https://d365finance.uk" target="_blank" rel="noreferrer">
