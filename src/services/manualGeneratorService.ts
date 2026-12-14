@@ -123,7 +123,7 @@ const whyForStep = (step: Step, processName: string): string =>
   `This keeps ${safeText(processName, "the process")} accurate before moving to the next activity on ${safeText(step.pageTitle, "the current page")}.`;
 
 const buildManualStep = (step: Step, index: number, processName: string): ManualStep => {
-  const target = safeText(step.detectedElementLabel, "the required field");
+  const target = safeText(step.detectedElementLabel, "the highlighted item");
   const page = safeText(step.pageTitle, "the current workspace");
   const verb = formatAction(step.detectedActionType);
   const baseInstruction = `In ${page}, ${verb} ${target}.`;

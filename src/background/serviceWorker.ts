@@ -183,8 +183,10 @@ const downloadText = async (
 
 const suggestTitle = (context: CaptureContext, stepNumber: number): string => {
   const action = context.detectedActionType ?? "action";
-  const label = context.detectedElementLabel?.trim() || context.formName?.trim() || context.pageTitle;
-  return `${action[0].toUpperCase()}${action.slice(1)} ${label || `Step ${stepNumber}`}`.trim();
+  // Never fall back to the form or page title: it can be stale and would name a page the user
+  // did not click.
+  const label = context.detectedElementLabel?.trim();
+  return `${action[0].toUpperCase()}${action.slice(1)} ${label || "an item on the page"}`.trim();
 };
 
 const suggestInstruction = (context: CaptureContext): string => {
@@ -307,7 +309,7 @@ const buildStep = (
     detectedActionType: context.detectedActionType ?? "unknown",
     detectedElementLabel: context.detectedElementLabel ?? "",
     detectedElementRole: context.detectedElementRole ?? "",
-    pageTitle: [context.pageTitle, context.formName].map((part) => part?.trim()).filter(Boolean).join(" - "),
+    pageTitle: context.pageTitle?.trim() || context.formName?.trim() || "",
     sanitisedUrl: sanitiseUrl(context.pageUrl),
     systemType: context.systemType ?? session.systemType,
     timestamp: nowIso(),

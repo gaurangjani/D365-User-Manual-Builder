@@ -13,18 +13,21 @@ export const detectSystemTypeFromDom = (url: string): SystemType => {
   return "UNKNOWN";
 };
 
+const isVisible = (element: Element): boolean => {
+  const el = element as HTMLElement;
+  return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+};
+
+// D365 keeps hidden headings from earlier pages in the DOM, so only a heading that is actually
+// on screen counts, and generic [role=heading] elements are not trusted at all.
 export const detectFormName = (): string => {
-  const selectors = [
-    "[data-dyn-controlname='FormCaption']",
-    "[data-id='header_title']",
-    "h1[data-id]",
-    "[role='heading']"
-  ];
+  const selectors = ["[data-dyn-controlname='FormCaption']", "[data-id='header_title']", "h1[data-id]"];
   for (const selector of selectors) {
-    const match = document.querySelector(selector);
-    const value = textFrom(match);
-    if (value) {
-      return value;
+    for (const match of Array.from(document.querySelectorAll(selector))) {
+      const value = textFrom(match);
+      if (value && isVisible(match)) {
+        return value;
+      }
     }
   }
   return "";
@@ -65,6 +68,22 @@ export const resolveClickTarget = (el: Element | null): Element | null => {
     return null;
   }
   return el.closest(INTERACTIVE_SELECTOR) ?? el;
+};
+
+// D365 F&O names controls like "WorkExceptionLog" or "SystemDefinedCloseButton".
+const humaniseControlName = (name: string | null | undefined): string => {
+  if (!name) {
+    return "";
+  }
+  const words = name
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/\bSystem Defined\b/i, "")
+    .trim();
+  if (!words || words.length > MAX_LABEL_LENGTH) {
+    return "";
+  }
+  return `${words[0].toUpperCase()}${words.slice(1).toLowerCase()}`;
 };
 
 const shortText = (value: string): string => {
@@ -114,5 +133,14 @@ export const getElementLabel = (target: Element | null): string => {
   if (placeholder && htmlEl instanceof HTMLInputElement) {
     return placeholder.slice(0, MAX_LABEL_LENGTH);
   }
-  return shortText(htmlEl.innerText ?? htmlEl.textContent ?? "");
+  const own = shortText(htmlEl.innerText ?? htmlEl.textContent ?? "");
+  if (own) {
+    return own;
+  }
+  // A long block of text is not a control name, but its first line often is.
+  const firstLine = clean((htmlEl.innerText ?? "").split("\n").find((line) => line.trim().length > 0));
+  if (firstLine && firstLine.length <= MAX_LABEL_LENGTH) {
+    return firstLine;
+  }
+  return humaniseControlName(htmlEl.closest("[data-dyn-controlname]")?.getAttribute("data-dyn-controlname"));
 };
