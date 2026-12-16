@@ -35,7 +35,7 @@ export default defineConfig({
     modulePreload: false,
     outDir: "dist",
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: false,
     rollupOptions: {
       input: {
         popup: resolve(rootDir, "popup.html"),
