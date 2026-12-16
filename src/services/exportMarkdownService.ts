@@ -1,4 +1,5 @@
 import type { RecordingSession } from "../models/types";
+import { getStepDetails } from "./exportStepDetails";
 import type { ExportOptions } from "../models/exportOptions";
 import { buildManualHeader } from "./manualTemplateService";
 
@@ -34,6 +35,9 @@ export const exportSessionToMarkdown = (
               `- **Instruction:** ${escapeMarkdown(step.instruction)}`,
               `- **Expected outcome:** ${escapeMarkdown(step.expectedOutcome)}`,
               `- **Why it matters:** ${escapeMarkdown(step.whyItMatters)}`,
+              ...getStepDetails(session, step.sourceStepIds, options).map(
+                (detail) => `- **${detail.label}:** ${escapeMarkdown(detail.value)}`
+              ),
               options.includeNotes ? `- **Notes:** ${escapeMarkdown(step.notes)}` : "",
               warnings,
               ""

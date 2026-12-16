@@ -1,4 +1,5 @@
 import type { RecordingSession } from "../models/types";
+import { getStepDetails } from "./exportStepDetails";
 import type { ExportOptions } from "../models/exportOptions";
 
 const escapeHtml = (value: string): string =>
@@ -51,12 +52,16 @@ export const exportSessionToHtml = (
             const notes = options.includeNotes
               ? `<p><strong>Notes:</strong> ${escapeHtml(step.notes)}</p>`
               : "";
+            const details = getStepDetails(session, step.sourceStepIds, options)
+              .map((detail) => `<p><strong>${detail.label}:</strong> ${escapeHtml(detail.value)}</p>`)
+              .join("\n  ");
             return `<article class="step-card">
   <h3>Step ${step.stepNumber}: ${escapeHtml(step.title)}</h3>
   <p><strong>Purpose:</strong> ${escapeHtml(step.purpose)}</p>
   <p><strong>Instruction:</strong> ${escapeHtml(step.instruction)}</p>
   <p><strong>Expected outcome:</strong> ${escapeHtml(step.expectedOutcome)}</p>
   <p><strong>Why it matters:</strong> ${escapeHtml(step.whyItMatters)}</p>
+  ${details}
   ${notes}
   ${warnings}
   ${imageHtml}

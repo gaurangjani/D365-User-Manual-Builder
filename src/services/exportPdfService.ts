@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import { getStepDetails } from "./exportStepDetails";
 import type { RecordingSession } from "../models/types";
 import type { ExportOptions } from "../models/exportOptions";
 
@@ -110,6 +111,9 @@ export const exportSessionToPdfBlob = async (
         y = addLabeledText(doc, "Instruction", step.instruction, y);
         y = addLabeledText(doc, "Expected outcome", step.expectedOutcome, y);
         y = addLabeledText(doc, "Why it matters", step.whyItMatters, y);
+        for (const detail of getStepDetails(session, step.sourceStepIds, options)) {
+          y = addLabeledText(doc, detail.label, detail.value, y);
+        }
         if (options.includeNotes) {
           y = addLabeledText(doc, "Notes", step.notes, y);
         }

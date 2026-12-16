@@ -11,6 +11,7 @@ import {
 } from "docx";
 import type { RecordingSession, Step } from "../models/types";
 import type { ExportOptions } from "../models/exportOptions";
+import { getStepDetails } from "./exportStepDetails";
 
 const base64ToUint8Array = (dataUrl: string): Uint8Array => {
   const base64 = dataUrl.split(",")[1] ?? "";
@@ -167,6 +168,9 @@ export const exportSessionToDocxBlob = async (
           createLabeledParagraph("Expected outcome", step.expectedOutcome),
           createLabeledParagraph("Why it matters", step.whyItMatters)
         );
+        for (const detail of getStepDetails(session, step.sourceStepIds, options)) {
+          content.push(createLabeledParagraph(detail.label, detail.value));
+        }
         if (options.includeNotes) {
           content.push(createLabeledParagraph("Notes", step.notes));
         }
