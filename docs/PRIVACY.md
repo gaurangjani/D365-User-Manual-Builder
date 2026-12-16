@@ -33,7 +33,7 @@ Users can:
 - Review, edit, and remove steps.
 - Redact screenshot areas before export.
 - Export from popup or review page (Markdown, HTML, Word, PDF).
-- Toggle optional export metadata fields (Element, Role, URL) in Options.
+- Edit or delete any step before export, including the element name and the page URL shown in it.
 - Delete recording sessions.
 
 ## Optional AI rewrite (third-party processing)

@@ -1,5 +1,5 @@
 import type { RecordingSession } from "../models/types";
-import { getStepDetails } from "./exportStepDetails";
+import { getRecordedStepDetails, getStepDetails } from "./exportStepDetails";
 import type { ExportOptions } from "../models/exportOptions";
 
 const escapeHtml = (value: string): string =>
@@ -12,10 +12,7 @@ const escapeHtml = (value: string): string =>
 
 const defaultOptions: ExportOptions = {
   includeScreenshots: true,
-  includeNotes: true,
-  includeElement: true,
-  includeRole: true,
-  includeUrl: true
+  includeNotes: true
 };
 
 const getManualStepScreenshot = (
@@ -52,7 +49,7 @@ export const exportSessionToHtml = (
             const notes = options.includeNotes
               ? `<p><strong>Notes:</strong> ${escapeHtml(step.notes)}</p>`
               : "";
-            const details = getStepDetails(session, step.sourceStepIds, options)
+            const details = getStepDetails(session, step)
               .map((detail) => `<p><strong>${detail.label}:</strong> ${escapeHtml(detail.value)}</p>`)
               .join("\n  ");
             return `<article class="step-card">
@@ -127,15 +124,9 @@ export const exportSessionToHtml = (
       const imageHtml = options.includeScreenshots && step.screenshotDataUrl
         ? `<img src="${step.screenshotDataUrl}" alt="Step ${step.stepNumber}" style="max-width:100%; border:1px solid #d0d7de; border-radius:10px;" />`
         : "<em>No screenshot</em>";
-      const elementRole = [options.includeElement ? step.detectedElementLabel || "-" : "", options.includeRole ? step.detectedElementRole || "-" : ""]
-        .filter(Boolean)
-        .join(" ");
-      const elementLine = elementRole
-        ? `<p><strong>Element/Role:</strong> ${escapeHtml(elementRole)}</p>`
-        : "";
-      const urlLine = options.includeUrl
-        ? `<p><strong>URL:</strong> ${escapeHtml(step.sanitisedUrl || "-")}</p>`
-        : "";
+      const detailLines = getRecordedStepDetails(session, step)
+        .map((detail) => `<p><strong>${detail.label}:</strong> ${escapeHtml(detail.value)}</p>`)
+        .join("\n  ");
       const notesLine = options.includeNotes && step.notes
         ? `<p><strong>Notes:</strong> ${escapeHtml(step.notes)}</p>`
         : "";
@@ -145,8 +136,7 @@ export const exportSessionToHtml = (
   <div class="meta-grid">
     <p><strong>Action:</strong> ${escapeHtml(step.detectedActionType)}</p>
     <p><strong>Page:</strong> ${escapeHtml(step.pageTitle || "-")}</p>
-    ${elementLine}
-    ${urlLine}
+    ${detailLines}
     ${notesLine}
   </div>
   <div class="image-wrap">${imageHtml}</div>

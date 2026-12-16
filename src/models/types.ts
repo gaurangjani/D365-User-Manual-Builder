@@ -151,9 +151,6 @@ export interface ExtensionSettings {
   assistedCapture: boolean;
   showRecordingBadge: boolean;
   autoSuggestInstruction: boolean;
-  includeElementInExport: boolean;
-  includeRoleInExport: boolean;
-  includeUrlInExport: boolean;
   manualVerbosityMode: ManualVerbosityMode;
   enableAiManualRewrite: boolean;
   pruneUnnecessarySteps: boolean;

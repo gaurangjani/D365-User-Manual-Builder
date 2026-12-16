@@ -195,12 +195,9 @@ const suggestInstruction = (context: CaptureContext): string => {
   return `Perform ${action} on ${label}.`;
 };
 
-const getExportOptionsFromSettings = (settings: ExtensionSettings): ExportOptions => ({
+const getExportOptionsFromSettings = (): ExportOptions => ({
   includeScreenshots: true,
-  includeNotes: true,
-  includeElement: settings.includeElementInExport ?? true,
-  includeRole: settings.includeRoleInExport ?? true,
-  includeUrl: settings.includeUrlInExport ?? true
+  includeNotes: true
 });
 
 const upsertManualDraft = (session: RecordingSession, manualDraft: ManualDraft): RecordingSession => ({
@@ -248,7 +245,7 @@ const runExport = async (
   const session = getSessionById(sessions, sessionId);
   const settings = await storageService.getSettings();
   const draftSession = await resolveDraftSessionForExport(session, settings);
-  const content = await build(draftSession, getExportOptionsFromSettings(settings));
+  const content = await build(draftSession, getExportOptionsFromSettings());
   const filename = `${session.title || "d365-manual"}.${extension}`;
   if (typeof content === "string") {
     await downloadText(

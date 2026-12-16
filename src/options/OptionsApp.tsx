@@ -28,9 +28,6 @@ export const OptionsApp = (): JSX.Element => {
     assistedCapture: true,
     showRecordingBadge: true,
     autoSuggestInstruction: true,
-    includeElementInExport: true,
-    includeRoleInExport: true,
-    includeUrlInExport: true,
     manualVerbosityMode: "end_user",
     enableAiManualRewrite: false,
     pruneUnnecessarySteps: true,
@@ -359,37 +356,6 @@ export const OptionsApp = (): JSX.Element => {
           <button onClick={testProviderConnection} disabled={isBusy}>Test Provider Connection</button>
         </div>
         {connectionMessage ? <p className="muted">{connectionMessage}</p> : null}
-      </div>
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Export content options</h3>
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={settings.includeElementInExport}
-            onChange={(e) =>
-              setSettings({ ...settings, includeElementInExport: e.target.checked })
-            }
-          />
-          <span>Include Element in exported manuals</span>
-        </label>
-        <label className="checkbox-row" style={{ marginTop: 10 }}>
-          <input
-            type="checkbox"
-            checked={settings.includeRoleInExport}
-            onChange={(e) =>
-              setSettings({ ...settings, includeRoleInExport: e.target.checked })
-            }
-          />
-          <span>Include Role in exported manuals</span>
-        </label>
-        <label className="checkbox-row" style={{ marginTop: 10 }}>
-          <input
-            type="checkbox"
-            checked={settings.includeUrlInExport}
-            onChange={(e) => setSettings({ ...settings, includeUrlInExport: e.target.checked })}
-          />
-          <span>Include URL in exported manuals</span>
-        </label>
       </div>
       <div className="card">
         <button onClick={save}>Save options</button>

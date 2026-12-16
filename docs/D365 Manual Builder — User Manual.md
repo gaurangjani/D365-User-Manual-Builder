@@ -119,12 +119,8 @@ In **Options**, configure:
   - Google/Microsoft provider-login settings
   - **Test Provider Connection** to verify the endpoint, key and model
 - Remove unnecessary steps (on by default)
-- Export metadata toggles:
-  - Include Element
-  - Include Role
-  - Include URL
 
-If a toggle is disabled, that metadata is not included in export output.
+Exports always show the clicked element on each step. The page URL is shown once, on the first step of the first section, and is not repeated.
 
 ### Setting up an AI provider
 

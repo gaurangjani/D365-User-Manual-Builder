@@ -43,17 +43,4 @@ describe("exportSessionToMarkdown", () => {
     expect(markdown).toContain("## Step 1: Open Accounts");
     expect(markdown).toContain("Open the Accounts area.");
   });
-
-  it("omits optional element role and url fields", () => {
-    const markdown = exportSessionToMarkdown(sample, {
-      includeScreenshots: true,
-      includeNotes: true,
-      includeElement: false,
-      includeRole: false,
-      includeUrl: false
-    });
-    expect(markdown).not.toContain("- **Element:**");
-    expect(markdown).not.toContain("- **Role:**");
-    expect(markdown).not.toContain("- **URL:**");
-  });
 });

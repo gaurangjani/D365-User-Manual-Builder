@@ -15,7 +15,7 @@ D365 Manual Builder is designed with enterprise-safe defaults:
 
 - Capture only process-relevant information.
 - Redact sensitive content before export.
-- Disable optional export metadata fields (Element, Role, URL) when not required.
+- Check the element name and the page URL (shown once, on the first step) before sharing an export.
 - Validate manuals before distribution.
 
 ## Reporting vulnerabilities

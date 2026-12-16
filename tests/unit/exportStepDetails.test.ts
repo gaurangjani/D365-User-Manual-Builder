@@ -1,36 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { friendlyRole, getStepDetails } from "../../src/services/exportStepDetails";
+import { getRecordedStepDetails, getStepDetails } from "../../src/services/exportStepDetails";
 import type { RecordingSession } from "../../src/models/types";
 
+const rec = (id: string, label: string) => ({
+  id,
+  detectedElementLabel: label,
+  detectedElementRole: "treeitem",
+  sanitisedUrl: "https://x.dynamics.com/"
+});
+
 const session = {
-  steps: [
-    { id: "a", detectedElementLabel: "New", detectedElementRole: "button", sanitisedUrl: "https://x.dynamics.com/?mi=Warehouse" },
-    { id: "b", detectedElementLabel: "New", detectedElementRole: "button", sanitisedUrl: "https://x.dynamics.com/?mi=Warehouse" }
-  ]
+  steps: [rec("a", "Modules"), rec("b", "Setup"), rec("c", "Setup")],
+  manualDraft: {
+    sections: [
+      { steps: [{ id: "m1", sourceStepIds: ["a"] }, { id: "m2", sourceStepIds: ["b", "c"] }] },
+      { steps: [{ id: "m3", sourceStepIds: ["c"] }] }
+    ]
+  }
 } as unknown as RecordingSession;
 
-const all = { includeScreenshots: true, includeNotes: true, includeElement: true, includeRole: true, includeUrl: true };
-
 describe("getStepDetails", () => {
-  it("returns element, role and URL, without duplicates", () => {
-    expect(getStepDetails(session, ["a", "b"], all)).toEqual([
-      { label: "Element", value: "New" },
-      { label: "Role", value: "Button" },
-      { label: "URL", value: "https://x.dynamics.com/?mi=Warehouse" }
+  it("shows the URL only on the first step of the first section", () => {
+    expect(getStepDetails(session, { id: "m1", sourceStepIds: ["a"] })).toEqual([
+      { label: "Element", value: "Modules" },
+      { label: "URL", value: "https://x.dynamics.com/" }
+    ]);
+    expect(getStepDetails(session, { id: "m2", sourceStepIds: ["b", "c"] })).toEqual([
+      { label: "Element", value: "Setup" }
+    ]);
+    expect(getStepDetails(session, { id: "m3", sourceStepIds: ["c"] })).toEqual([
+      { label: "Element", value: "Setup" }
     ]);
   });
 
-  it("returns only what the options allow", () => {
-    const details = getStepDetails(session, ["a"], { ...all, includeElement: false, includeUrl: false });
-    expect(details).toEqual([{ label: "Role", value: "Button" }]);
-    expect(getStepDetails(session, ["a"], { ...all, includeElement: false, includeRole: false, includeUrl: false })).toEqual([]);
+  it("never includes the role", () => {
+    const labels = getStepDetails(session, { id: "m1", sourceStepIds: ["a"] }).map((d) => d.label);
+    expect(labels).not.toContain("Role");
   });
 
-  it("uses plain wording for roles and hides generic ones", () => {
-    expect(friendlyRole("treeitem")).toBe("Navigation menu item");
-    expect(friendlyRole("textbox")).toBe("Text field");
-    expect(friendlyRole("body")).toBe("");
-    expect(friendlyRole("presentation")).toBe("");
-    expect(friendlyRole("custom")).toBe("Custom");
+  it("applies the same rule to the plain step list", () => {
+    const [first, second] = session.steps;
+    expect(getRecordedStepDetails(session, first).map((d) => d.label)).toEqual(["Element", "URL"]);
+    expect(getRecordedStepDetails(session, second).map((d) => d.label)).toEqual(["Element"]);
   });
 });

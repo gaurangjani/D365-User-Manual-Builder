@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { getStepDetails } from "./exportStepDetails";
+import { getRecordedStepDetails, getStepDetails } from "./exportStepDetails";
 import type { RecordingSession } from "../models/types";
 import type { ExportOptions } from "../models/exportOptions";
 
@@ -8,10 +8,7 @@ const margin = 14;
 const contentWidth = pageWidth - margin * 2;
 const defaultOptions: ExportOptions = {
   includeScreenshots: true,
-  includeNotes: true,
-  includeElement: true,
-  includeRole: true,
-  includeUrl: true
+  includeNotes: true
 };
 
 const getManualStepScreenshot = (
@@ -111,7 +108,7 @@ export const exportSessionToPdfBlob = async (
         y = addLabeledText(doc, "Instruction", step.instruction, y);
         y = addLabeledText(doc, "Expected outcome", step.expectedOutcome, y);
         y = addLabeledText(doc, "Why it matters", step.whyItMatters, y);
-        for (const detail of getStepDetails(session, step.sourceStepIds, options)) {
+        for (const detail of getStepDetails(session, step)) {
           y = addLabeledText(doc, detail.label, detail.value, y);
         }
         if (options.includeNotes) {
@@ -152,15 +149,8 @@ export const exportSessionToPdfBlob = async (
 
       doc.setFontSize(10);
       y = addWrappedText(doc, step.instruction, y + 1);
-      if (options.includeElement || options.includeRole) {
-        const elementParts = [
-          options.includeElement ? `Element: ${step.detectedElementLabel || "-"}` : "",
-          options.includeRole ? `Role: ${step.detectedElementRole || "-"}` : ""
-        ].filter(Boolean);
-        y = addWrappedText(doc, elementParts.join(" | "), y);
-      }
-      if (options.includeUrl) {
-        y = addWrappedText(doc, `URL: ${step.sanitisedUrl || "-"}`, y);
+      for (const detail of getRecordedStepDetails(session, step)) {
+        y = addWrappedText(doc, `${detail.label}: ${detail.value}`, y);
       }
       if (options.includeNotes && step.notes.trim()) {
         y = addWrappedText(doc, `Notes: ${step.notes}`, y);

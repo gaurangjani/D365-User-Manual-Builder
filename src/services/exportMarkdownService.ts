@@ -1,5 +1,5 @@
 import type { RecordingSession } from "../models/types";
-import { getStepDetails } from "./exportStepDetails";
+import { getRecordedStepDetails, getStepDetails } from "./exportStepDetails";
 import type { ExportOptions } from "../models/exportOptions";
 import { buildManualHeader } from "./manualTemplateService";
 
@@ -7,10 +7,7 @@ const escapeMarkdown = (value: string): string => value.replaceAll("\n", "  \n")
 
 const defaultOptions: ExportOptions = {
   includeScreenshots: true,
-  includeNotes: true,
-  includeElement: true,
-  includeRole: true,
-  includeUrl: true
+  includeNotes: true
 };
 
 export const exportSessionToMarkdown = (
@@ -35,7 +32,7 @@ export const exportSessionToMarkdown = (
               `- **Instruction:** ${escapeMarkdown(step.instruction)}`,
               `- **Expected outcome:** ${escapeMarkdown(step.expectedOutcome)}`,
               `- **Why it matters:** ${escapeMarkdown(step.whyItMatters)}`,
-              ...getStepDetails(session, step.sourceStepIds, options).map(
+              ...getStepDetails(session, step).map(
                 (detail) => `- **${detail.label}:** ${escapeMarkdown(detail.value)}`
               ),
               options.includeNotes ? `- **Notes:** ${escapeMarkdown(step.notes)}` : "",
@@ -86,10 +83,10 @@ export const exportSessionToMarkdown = (
         escapeMarkdown(step.instruction),
         "",
         `- **Action:** ${step.detectedActionType}`,
-        options.includeElement ? `- **Element:** ${step.detectedElementLabel || "-"}` : "",
-        options.includeRole ? `- **Role:** ${step.detectedElementRole || "-"}` : "",
+        ...getRecordedStepDetails(session, step).map(
+          (detail) => `- **${detail.label}:** ${escapeMarkdown(detail.value)}`
+        ),
         `- **Page:** ${step.pageTitle || "-"}`,
-        options.includeUrl ? `- **URL:** ${step.sanitisedUrl || "-"}` : "",
         `- **Timestamp:** ${new Date(step.timestamp).toLocaleString()}`,
         options.includeNotes && step.notes ? `- **Notes:** ${escapeMarkdown(step.notes)}` : "",
         warnings,

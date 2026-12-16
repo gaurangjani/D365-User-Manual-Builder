@@ -11,7 +11,7 @@ import {
 } from "docx";
 import type { RecordingSession, Step } from "../models/types";
 import type { ExportOptions } from "../models/exportOptions";
-import { getStepDetails } from "./exportStepDetails";
+import { getRecordedStepDetails, getStepDetails } from "./exportStepDetails";
 
 const base64ToUint8Array = (dataUrl: string): Uint8Array => {
   const base64 = dataUrl.split(",")[1] ?? "";
@@ -49,10 +49,7 @@ const imageRunOptions = (dataUrl: string): {
 
 const defaultOptions: ExportOptions = {
   includeScreenshots: true,
-  includeNotes: true,
-  includeElement: true,
-  includeRole: true,
-  includeUrl: true
+  includeNotes: true
 };
 
 const createLabeledParagraph = (label: string, value: string): Paragraph =>
@@ -74,7 +71,7 @@ const getManualStepScreenshot = (
   return "";
 };
 
-const createStepParagraphs = (step: Step, options: ExportOptions): Paragraph[] => {
+const createStepParagraphs = (session: RecordingSession, step: Step, options: ExportOptions): Paragraph[] => {
   const paragraphs: Paragraph[] = [
     new Paragraph({
       heading: HeadingLevel.HEADING_2,
@@ -85,14 +82,8 @@ const createStepParagraphs = (step: Step, options: ExportOptions): Paragraph[] =
     createLabeledParagraph("Action", step.detectedActionType)
   ];
 
-  if (options.includeElement) {
-    paragraphs.push(createLabeledParagraph("Element", step.detectedElementLabel || "-"));
-  }
-  if (options.includeRole) {
-    paragraphs.push(createLabeledParagraph("Role", step.detectedElementRole || "-"));
-  }
-  if (options.includeUrl) {
-    paragraphs.push(createLabeledParagraph("URL", step.sanitisedUrl || "-"));
+  for (const detail of getRecordedStepDetails(session, step)) {
+    paragraphs.push(createLabeledParagraph(detail.label, detail.value));
   }
 
   if (options.includeScreenshots && step.screenshotDataUrl?.startsWith("data:image")) {
@@ -168,7 +159,7 @@ export const exportSessionToDocxBlob = async (
           createLabeledParagraph("Expected outcome", step.expectedOutcome),
           createLabeledParagraph("Why it matters", step.whyItMatters)
         );
-        for (const detail of getStepDetails(session, step.sourceStepIds, options)) {
+        for (const detail of getStepDetails(session, step)) {
           content.push(createLabeledParagraph(detail.label, detail.value));
         }
         if (options.includeNotes) {
@@ -192,7 +183,7 @@ export const exportSessionToDocxBlob = async (
     }
   } else {
     for (const step of session.steps) {
-      content.push(...createStepParagraphs(step, options), new Paragraph(""));
+      content.push(...createStepParagraphs(session, step, options), new Paragraph(""));
     }
   }
 

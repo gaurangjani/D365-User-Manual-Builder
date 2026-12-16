@@ -1,79 +1,43 @@
-import type { RecordingSession } from "../models/types";
-import type { ExportOptions } from "../models/exportOptions";
+import type { RecordingSession, Step } from "../models/types";
 
 export interface StepDetail {
-  label: "Element" | "Role" | "URL";
+  label: "Element" | "URL";
   value: string;
 }
 
-// Recorded roles are raw accessibility roles or HTML tags ("treeitem", "textbox", "body").
-// Readers of a manual need plain wording, and generic wrappers carry no information.
-const ROLE_NAMES: Record<string, string> = {
-  treeitem: "Navigation menu item",
-  menuitem: "Menu item",
-  menuitemcheckbox: "Menu item",
-  button: "Button",
-  a: "Link",
-  link: "Link",
-  textbox: "Text field",
-  input: "Input field",
-  textarea: "Text field",
-  searchbox: "Search field",
-  combobox: "Drop-down list",
-  select: "Drop-down list",
-  listbox: "List",
-  option: "List option",
-  listitem: "List item",
-  checkbox: "Check box",
-  radio: "Option button",
-  switch: "Toggle",
-  tab: "Tab",
-  row: "Table row",
-  gridcell: "Table cell",
-  cell: "Table cell",
-  columnheader: "Column header",
-  label: "Label",
-  summary: "Expandable section"
-};
-const GENERIC_ROLES = new Set(["body", "html", "presentation", "none", "generic", "div", "span", "main", "form", "document"]);
-
-export const friendlyRole = (role: string): string => {
-  const key = role.trim().toLowerCase();
-  if (!key || GENERIC_ROLES.has(key)) {
-    return "";
-  }
-  return ROLE_NAMES[key] ?? `${key[0].toUpperCase()}${key.slice(1)}`;
-};
-
 const unique = (values: string[]): string[] => [...new Set(values.map((v) => v.trim()).filter(Boolean))];
 
-/**
- * Element, role and URL come from the recorded steps behind a manual step. They are returned only
- * when the matching export option is on, so the Options page checkboxes control what is exported.
- */
-export const getStepDetails = (
-  session: RecordingSession,
-  sourceStepIds: string[],
-  options: ExportOptions
-): StepDetail[] => {
-  const sources = sourceStepIds
-    .map((id) => session.steps.find((step) => step.id === id))
-    .filter((step): step is NonNullable<typeof step> => Boolean(step));
+const detailsFor = (sources: Step[], showUrl: boolean): StepDetail[] => {
   const details: StepDetail[] = [];
-  const add = (label: StepDetail["label"], values: string[]): void => {
-    const joined = unique(values).join("; ");
-    if (joined) {
-      details.push({ label, value: joined });
+  const element = unique(sources.map((s) => s.detectedElementLabel)).join("; ");
+  if (element) {
+    details.push({ label: "Element", value: element });
+  }
+  if (showUrl) {
+    const url = unique(sources.map((s) => s.sanitisedUrl)).join("; ");
+    if (url) {
+      details.push({ label: "URL", value: url });
     }
-  };
-  if (options.includeElement) {
-    add("Element", sources.map((s) => s.detectedElementLabel));
-  }
-  if (options.includeRole) {
-    add("Role", sources.map((s) => friendlyRole(s.detectedElementRole)));
-  }
-  if (options.includeUrl) {
-    add("URL", sources.map((s) => s.sanitisedUrl));
   }
   return details;
 };
+
+/**
+ * Detail lines for a step of a generated manual. The element is shown on every step. The URL is
+ * shown once, on the first step of the first section, because a Dynamics 365 session stays on the
+ * same address for the whole process and repeating it adds nothing.
+ */
+export const getStepDetails = (
+  session: RecordingSession,
+  step: { id: string; sourceStepIds: string[] }
+): StepDetail[] => {
+  const sources = step.sourceStepIds
+    .map((id) => session.steps.find((s) => s.id === id))
+    .filter((s): s is Step => Boolean(s));
+  const firstStepId = session.manualDraft?.sections?.[0]?.steps?.[0]?.id;
+  return detailsFor(sources, step.id === firstStepId);
+};
+
+/** Same rules for the plain step list used when no manual draft exists. */
+export const getRecordedStepDetails = (session: RecordingSession, step: Step): StepDetail[] =>
+  detailsFor([step], session.steps[0]?.id === step.id);
